@@ -5,6 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LARA panel designer</title>
 <meta name="author" content="Daniel Kong">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="icon-192.png">
 <meta name="copyright" content="© 2026 Daniel Kong. All rights reserved.">
 <meta name="claude:search" content="A drag-and-drop designer for touch panel pages used with Lightware LARA room control. Place, move and delete buttons, labels, sliders, images and boxes on a canvas sized for common touch screens, give each one an HTML id, and start from meeting room, board room, townhall or automated room templates, add a PTZ camera control block, and export index.html and style.css as a ZIP with step-by-step LARA rule setup instructions and a list of element ids. Works like a simple UI builder or wireframe tool for AV control panels, styled like a retro 2010 code editor with a slight 8-bit look in Times New Roman.">
 <style>
@@ -201,6 +205,7 @@ pre,#pCode{background:#000;color:var(--grn);border:2px solid #5f574f;border-radi
 #runEv{flex:1;min-width:140px;color:#ffec27;font-family:ui-monospace,Menlo,monospace;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #runFrame{flex:1;border:0;width:100%;min-height:0;background:#000;display:block}
 #run.nobar #runbar{display:none}
+#toast{z-index:300}
 #runShow{position:absolute;top:6px;right:6px;z-index:2;display:none;opacity:.55}
 #run.nobar #runShow{display:block}
 #runLegal{flex:none;font-size:11px;color:#83769c;padding:2px 8px;background:#000}
@@ -1186,14 +1191,24 @@ $('#runClose').onclick=closeRun;
 $('#runRestart').onclick=startRun;
 $('#runFit').onchange=startRun;$('#runFb').onchange=startRun;
 $('#runHide').onclick=()=>$('#run').classList.add('nobar');
-$('#runShow').onclick=()=>$('#run').classList.remove('nobar');
+const fsEl=()=>document.fullscreenElement||document.webkitFullscreenElement;
+const FS_TIP='This app does not allow true full screen, so the bar is hidden instead. Tap Show bar to bring it back. For true full screen on Android, open the site in Chrome and use Add to Home screen.';
 $('#runFull').onclick=async()=>{
   const r=$('#run');
-  try{if(document.fullscreenElement){await document.exitFullscreen();return}await r.requestFullscreen();
+  if(fsEl()){(document.exitFullscreen||document.webkitExitFullscreen).call(document);return}
+  r.classList.add('nobar');
+  const req=r.requestFullscreen||r.webkitRequestFullscreen;
+  const ok=!!req&&(document.fullscreenEnabled||document.webkitFullscreenEnabled);
+  if(!ok){toast(FS_TIP);return}
+  try{
+    await Promise.race([Promise.resolve(req.call(r)),new Promise((_,j)=>setTimeout(()=>j(0),1500))]);
     if(S.w>S.h&&screen.orientation&&screen.orientation.lock)screen.orientation.lock('landscape').catch(()=>{});
-  }catch(e){toast('Full screen is not available here. Turn your phone sideways for a bigger view.')}
+  }catch(e){}
+  setTimeout(()=>{if(!fsEl())toast(FS_TIP)},400);
 };
-document.addEventListener('fullscreenchange',()=>{$('#runFull').textContent=document.fullscreenElement?'Exit full screen':'Full screen'});
+const fsChange=()=>{const on=!!fsEl();$('#runFull').textContent=on?'Exit full screen':'Full screen';$('#runShow').textContent=on?'Exit full screen':'Show bar';if(!on)$('#run').classList.remove('nobar')};
+document.addEventListener('fullscreenchange',fsChange);document.addEventListener('webkitfullscreenchange',fsChange);
+$('#runShow').onclick=()=>{if(fsEl())(document.exitFullscreen||document.webkitExitFullscreen).call(document);$('#run').classList.remove('nobar')};
 window.addEventListener('message',ev=>{if(ev.source===$('#runFrame').contentWindow&&ev.data&&ev.data.lpRun){if(ev.data.close){closeRun();return}$('#runEv').textContent=String(ev.data.msg)}});
 $('#bAbout').onclick=()=>$('#adlg').showModal();$('#aClose').onclick=()=>$('#adlg').close();
 async function copy(t,m){try{await navigator.clipboard.writeText(t);toast(m)}catch(e){toast('Copy was blocked. Select the text in the box and copy it.')}}
