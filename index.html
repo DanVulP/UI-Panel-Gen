@@ -340,7 +340,7 @@ th{color:var(--yel)}
   <div id="runLegal">Preview only: buttons don't control anything here. On the unit, LARA rules do the room control. © 2026 Daniel Kong.</div>
 </div>
 <footer id="legal"><span>© 2026 Daniel Kong. All rights reserved.</span><span>For authorised configuration of your own AV systems only. Not intended to be misused for any purpose.</span><button id="bAbout">About, terms &amp; acceptable use</button></footer>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" integrity="sha512-XMVd28F1oH/O71fzwBnV7HucLxVwtxf26XV8P4wPk26EDxuGZ91N8bsOttmnomcCD3CS5ZMRL50H0GgOHvegtg==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -487,11 +487,43 @@ const TEMPLATES=[
  ])}
 ];
 
+/* Projects from files or storage are checked field by field, so a crafted file cannot inject code into the designer or the exported panel. */
+function cleanProject(j){
+  if(!j||typeof j!=='object'||!Array.isArray(j.pages))return null;
+  const ID=/^[A-Za-z][A-Za-z0-9_-]*$/,HEX=/^#[0-9a-fA-F]{6}$/,IMG=/^data:image\/(png|jpeg|jpg|gif|webp|svg\+xml);base64,[A-Za-z0-9+\/=]+$/;
+  const num=(v,d,lo,hi)=>{v=Number(v);return Number.isFinite(v)?Math.min(hi,Math.max(lo,v)):d};
+  const str=(v,n)=>typeof v==='string'?v.slice(0,n):'';
+  const col=(v,d)=>typeof v==='string'&&HEX.test(v)?v.toLowerCase():d;
+  const img=v=>typeof v==='string'&&IMG.test(v)?v:null;
+  const used=new Set(),uid=(v,p)=>{let id=typeof v==='string'&&ID.test(v)&&!used.has(v)?v:'';if(!id){let n=1;while(used.has(p+'-'+n))n++;id=p+'-'+n}used.add(id);return id};
+  const has=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
+  const out={name:str(j.name,200)||'Imported panel',w:num(j.w,1280,100,10000),h:num(j.h,800,100,10000),font:has(FONTS,j.font)?j.font:'system',head:str(j.head,50000),fit:j.fit!==false};
+  if(j.theme&&typeof j.theme==='object')out.theme={bg:col(j.theme.bg,DEF_THEME.bg),btn:col(j.theme.btn,DEF_THEME.btn),fg:col(j.theme.fg,DEF_THEME.fg),font:has(FONTS,j.theme.font)?j.theme.font:DEF_THEME.font};
+  out.pages=j.pages.filter(p=>p&&typeof p==='object').map(p=>{
+    const q={id:uid(p.id,'page'),name:str(p.name,200)||'Page',bg:col(p.bg,'#000000'),img:img(p.img),els:[]};
+    q.els=(Array.isArray(p.els)?p.els:[]).filter(e=>e&&typeof e==='object'&&has(TYPES,e.type)).map(e=>{
+      const o={id:uid(e.id,PFX[e.type]),type:e.type,x:num(e.x,0,-10000,10000),y:num(e.y,0,-10000,10000),w:num(e.w,100,1,10000),h:num(e.h,60,1,10000)};
+      ['size','radius','bw','op','min','max','val','ar'].forEach(k=>{if(e[k]!=null)o[k]=num(e[k],0,-1e6,1e6)});
+      ['fg','fb','bc'].forEach(k=>{if(e[k]!=null)o[k]=col(e[k],'#ffffff')});
+      if(e.bg!=null)o.bg=e.bg==='transparent'?'transparent':col(e.bg,'#000000');
+      ['bold','fill','lock'].forEach(k=>{if(e[k]!=null)o[k]=!!e[k]});
+      ['text','note','alt'].forEach(k=>{if(e[k]!=null)o[k]=str(e[k],5000)});
+      if(['left','center','right'].includes(e.align))o.align=e.align;
+      if(['contain','cover','fill'].includes(e.fit))o.fit=e.fit;
+      if(e.goto!=null)o.goto=typeof e.goto==='string'&&ID.test(e.goto)?e.goto:'';
+      if(typeof e.grp==='string'&&ID.test(e.grp))o.grp=e.grp;
+      if(e.type==='image')o.img=img(e.img);
+      return o;
+    });
+    return q;
+  });
+  return out.pages.length?out:null;
+}
 function blank(){return {name:'New panel',w:1280,h:800,font:'system',head:'',fit:true,pages:[{id:'page-main',name:'Main',bg:'#0b1222',img:null,els:[]}]}}
 
 let S, cur=0, sel=null, undo=[], redo=[], last='', pv=false, zoom=1;
-try{const r=localStorage.getItem(KEY);if(r)S=JSON.parse(r)}catch(e){}
-if(!S||!S.pages)S=sample();
+try{const r=localStorage.getItem(KEY);if(r)S=cleanProject(JSON.parse(r))}catch(e){S=null}
+if(!S)S=sample();
 last=JSON.stringify(S);
 let themedNow=false;
 if(!S.theme){applyTheme(S,DEF_THEME);themedNow=true}
@@ -791,7 +823,7 @@ function renderProps(){
   P.innerHTML=`<h2 style="font-size:17px">${TYPES[e.type]}</h2>
   <label class="f id"><span>HTML id</span><input type="text" id="pId" value="${esc(e.id)}" spellcheck="false" autocomplete="off"></label>
   <div class="err" id="idErr"></div>
-  <div class="xy">${['x','y','w','h'].map(k=>`<label>${{x:'X',y:'Y',w:'Width',h:'Height'}[k]}<input type="number" data-k="${k}" value="${e[k]}"></label>`).join('')}</div>
+  <div class="xy">${['x','y','w','h'].map(k=>`<label>${{x:'X',y:'Y',w:'Width',h:'Height'}[k]}<input type="number" data-k="${k}" value="${esc(e[k])}"></label>`).join('')}</div>
   ${e.type==='image'?`<div style="margin:8px 0"><div class="drop">${e.img?'Image loaded':'No image yet'}${e.img?`<img src="${esc(e.img)}" alt="" style="display:block;max-width:100%;max-height:90px;margin:6px auto">`:''}<label class="tb filebtn">${e.img?'Replace image':'Choose image'}<input type="file" id="pImgF" accept="image/*" style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden"></label>${e.img?' <button class="tb" data-a="noimg">Remove</button>':''}</div></div>`:''}
   ${FIELDS[e.type].map(k=>field(k,k==='lock'?e.lock!==false:e[k])).join('')}
   <details open style="margin-top:12px"><summary style="cursor:pointer;font-size:12.5px;color:var(--mute)">Exported code for this element</summary><pre id="pCode"></pre></details>
@@ -1002,13 +1034,13 @@ $('#bSave').onclick=async()=>{
 $('#bOpen').onclick=()=>$('#fOpen').click();
 $('#fOpen').onchange=ev=>{
   const f=ev.target.files[0];if(!f)return;
-  f.text().then(t=>{const j=JSON.parse(t);if(!j.pages)throw 0;S=j;cur=0;sel=null;save();renderAll();toast('Project opened')}).catch(()=>toast('That file is not a panel project.'));
+  f.text().then(t=>{const j=cleanProject(JSON.parse(t));if(!j)throw 0;S=j;cur=0;sel=null;ticked.clear();save();renderAll();toast(S.head.trim()?'Project opened. It adds its own code to the panel\'s <head>: check it in Page & panel settings before you export.':'Project opened')}).catch(()=>toast('That file is not a panel project.'));
   ev.target.value='';
 };
 
 /* ---------- export ---------- */
 function buildCSS(){
-  let out=`/* ${S.name} — generated by UI Panel Designer */
+  let out=`/* ${String(S.name).replace(/\*\//g,'')} — generated by UI Panel Designer */
 html,body{margin:0;height:100%;background:${S.pages[0].bg};overflow:hidden}
 body{font-family:${FONTS[S.font]||FONTS.system};-webkit-tap-highlight-color:transparent}
 #panel{position:absolute;left:0;top:0;width:${S.w}px;height:${S.h}px;transform-origin:0 0}
@@ -1044,7 +1076,7 @@ ${pages}
 <script>
 /* Page switching and screen scaling only. Room control is done by LARA rules. */
 (function(){
-  var W=${S.w},H=${S.h},FIT=${S.fit?'true':'false'};
+  var W=${+S.w||1280},H=${+S.h||800},FIT=${S.fit?'true':'false'};
   var panel=document.getElementById('panel');
   function showPage(id){
     var ps=document.querySelectorAll('#panel > .page');
@@ -1170,7 +1202,7 @@ function runDoc(){
   const fb={};S.pages.forEach(p=>p.els.forEach(e=>{if(e.type==='button')fb[e.id]=[e.fb||'#ffffff',e.fill?e.bg:'transparent']}));
   let h=buildHTML();
   h=h.replace('<link rel="stylesheet" href="style.css">',()=>'<style>'+swap(buildCSS()).replace(/<\/style/gi,'<\\/style')+'</style>');
-  h=h.replace(/src="(img\/[^"]+)"/g,(m,k)=>imgs[k]?`src="${imgs[k]}"`:m);
+  h=h.replace(/src="(img\/[^"]+)"/g,(m,k)=>imgs[k]?`src="${esc(imgs[k])}"`:m);
   h=h.replace(/FIT=(true|false)/,'FIT='+($('#runFit').checked?'true':'false'));
   const sim=`<script>(function(){var FB=${JSON.stringify(fb).replace(/</g,'\\u003c')},SHOW=${$('#runFb').checked},on={};
 function send(m){parent.postMessage({lpRun:1,msg:m},'*')}
