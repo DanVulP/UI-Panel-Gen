@@ -193,6 +193,18 @@ pre,#pCode{background:#000;color:var(--grn);border:2px solid #5f574f;border-radi
 .mtabs button{background:#1d2b53;color:#fff1e8}.mtabs button.on{background:var(--grn);color:#000;border-color:#000}
 .note{background:#000;border-left:4px solid var(--yel)}
 #toast{bottom:44px}
+#run{position:fixed;inset:0;z-index:200;background:#000;display:flex;flex-direction:column}
+#run[hidden]{display:none}
+#runbar{flex:none;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:5px 8px;background:#000;color:#c2c3c7;border-bottom:2px solid #333;font-size:13px}
+#runbar b{color:#00e436}
+#runbar label{display:flex;align-items:center;gap:4px;white-space:nowrap}
+#runEv{flex:1;min-width:140px;color:#ffec27;font-family:ui-monospace,Menlo,monospace;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#runFrame{flex:1;border:0;width:100%;min-height:0;background:#000;display:block}
+#run.nobar #runbar{display:none}
+#runShow{position:absolute;top:6px;right:6px;z-index:2;display:none;opacity:.55}
+#run.nobar #runShow{display:block}
+#runLegal{flex:none;font-size:11px;color:#83769c;padding:2px 8px;background:#000}
+#run.nobar #runLegal{display:none}
 #legal{flex:none;display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;padding:4px 14px;font-size:12px;color:#c2c3c7;background:#000;border-top:2px solid #333}
 #legal a,#legal button{color:#ffec27;background:none;border:0;padding:0;font:inherit;cursor:pointer;text-decoration:underline}
 #adlg .mb p{margin:0 0 10px;line-height:1.5}
@@ -212,6 +224,7 @@ th{color:var(--yel)}
   <button class="hb" id="bUndo" title="Undo (Ctrl+Z)">Undo</button>
   <button class="hb" id="bRedo" title="Redo (Ctrl+Y)">Redo</button>
   <button class="hb" id="bPrev" aria-pressed="false">Preview</button>
+  <button class="hb" id="bRun" title="See the exported panel run full screen, as it will look on the unit">Run panel</button>
   <button class="hb" id="bNew">Templates</button>
   <button class="hb" id="bOpen">Open project</button>
   <button class="hb" id="bSave">Save project</button>
@@ -306,6 +319,21 @@ th{color:var(--yel)}
 </dialog>
 <div id="toast" role="status"></div>
 
+<div id="run" hidden role="dialog" aria-label="Run panel">
+  <div id="runbar">
+    <b>Running</b>
+    <span id="runEv">Tap a button. What LARA would receive shows here.</span>
+    <label><input type="checkbox" id="runFit" checked> Fit to screen</label>
+    <label><input type="checkbox" id="runFb" checked> Show button feedback</label>
+    <button class="tb" id="runRestart">Restart</button>
+    <button class="tb" id="runFull">Full screen</button>
+    <button class="tb" id="runHide" title="Hide this bar">Hide bar</button>
+    <button class="tb pri" id="runClose">Close</button>
+  </div>
+  <button class="tb" id="runShow">Show bar</button>
+  <iframe id="runFrame" title="Panel running" sandbox="allow-scripts"></iframe>
+  <div id="runLegal">Preview only: buttons don't control anything here. On the unit, LARA rules do the room control. © 2026 Daniel Kong.</div>
+</div>
 <footer id="legal"><span>© 2026 Daniel Kong. All rights reserved.</span><span>For authorised configuration of your own AV systems only. Not intended to be misused for any purpose.</span><button id="bAbout">About, terms &amp; acceptable use</button></footer>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script>
@@ -862,6 +890,7 @@ function loadImg(f,cb){
 
 /* keyboard */
 document.addEventListener('keydown',ev=>{
+  if(!$('#run').hidden){if(ev.key==='Escape')closeRun();return}
   const tg=ev.target.tagName;if(['INPUT','TEXTAREA','SELECT'].includes(tg)||$('#dlg').open)return;
   const mod=ev.ctrlKey||ev.metaKey;
   if(mod&&ev.key.toLowerCase()==='z'){ev.preventDefault();(ev.shiftKey?$('#bRedo'):$('#bUndo')).click();return}
@@ -1128,6 +1157,44 @@ $('#bExport').onclick=()=>{
   renderExport();$('#dlg').showModal();
 };
 $('#dClose').onclick=()=>$('#dlg').close();
+/* ---------- run panel ---------- */
+function runDoc(){
+  const imgs={};
+  S.pages.forEach(p=>{if(p.img)imgs[imgPath(p.id,p.img)]=p.img;p.els.forEach(e=>{if(e.type==='image'&&e.img)imgs[imgPath(e.id,e.img)]=e.img})});
+  const swap=t=>{for(const k in imgs)t=t.split(k).join(imgs[k]);return t};
+  const fb={};S.pages.forEach(p=>p.els.forEach(e=>{if(e.type==='button')fb[e.id]=[e.fb||'#ffffff',e.fill?e.bg:'transparent']}));
+  let h=buildHTML();
+  h=h.replace('<link rel="stylesheet" href="style.css">',()=>'<style>'+swap(buildCSS()).replace(/<\/style/gi,'<\\/style')+'</style>');
+  h=h.replace(/src="(img\/[^"]+)"/g,(m,k)=>imgs[k]?`src="${imgs[k]}"`:m);
+  h=h.replace(/FIT=(true|false)/,'FIT='+($('#runFit').checked?'true':'false'));
+  const sim=`<script>(function(){var FB=${JSON.stringify(fb).replace(/</g,'\\u003c')},SHOW=${$('#runFb').checked},on={};
+function send(m){parent.postMessage({lpRun:1,msg:m},'*')}
+document.addEventListener('click',function(e){var t=e.target.closest&&e.target.closest('[id]');if(!t||t.id==='panel'||t.classList.contains('page'))return;
+ if(t.hasAttribute('data-goto')){send('Page link '+t.id+' opened page '+t.getAttribute('data-goto'));return}
+ if(t.tagName==='INPUT')return;
+ var f=FB[t.id];if(f&&SHOW){on[t.id]=!on[t.id];t.style.backgroundColor=on[t.id]?f[0]:f[1];}
+ send('HTML element clicked: '+t.id+(f&&SHOW?' (feedback '+(on[t.id]?'on':'off')+')':''));},true);
+document.addEventListener('keydown',function(e){if(e.key==='Escape')parent.postMessage({lpRun:1,close:1},'*')});
+document.addEventListener('change',function(e){if(e.target.type==='range')send('Slider '+e.target.id+' set to '+e.target.value)});
+})();<\/script>`;
+  return h.replace('</body>',sim+'\n</body>');
+}
+function startRun(){$('#runFrame').srcdoc=runDoc();$('#runEv').textContent='Tap a button. What LARA would receive shows here.'}
+function closeRun(){if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});$('#run').hidden=true;$('#run').classList.remove('nobar');$('#runFrame').srcdoc=''}
+$('#bRun').onclick=()=>{$('#run').hidden=false;startRun()};
+$('#runClose').onclick=closeRun;
+$('#runRestart').onclick=startRun;
+$('#runFit').onchange=startRun;$('#runFb').onchange=startRun;
+$('#runHide').onclick=()=>$('#run').classList.add('nobar');
+$('#runShow').onclick=()=>$('#run').classList.remove('nobar');
+$('#runFull').onclick=async()=>{
+  const r=$('#run');
+  try{if(document.fullscreenElement){await document.exitFullscreen();return}await r.requestFullscreen();
+    if(S.w>S.h&&screen.orientation&&screen.orientation.lock)screen.orientation.lock('landscape').catch(()=>{});
+  }catch(e){toast('Full screen is not available here. Turn your phone sideways for a bigger view.')}
+};
+document.addEventListener('fullscreenchange',()=>{$('#runFull').textContent=document.fullscreenElement?'Exit full screen':'Full screen'});
+window.addEventListener('message',ev=>{if(ev.source===$('#runFrame').contentWindow&&ev.data&&ev.data.lpRun){if(ev.data.close){closeRun();return}$('#runEv').textContent=String(ev.data.msg)}});
 $('#bAbout').onclick=()=>$('#adlg').showModal();$('#aClose').onclick=()=>$('#adlg').close();
 async function copy(t,m){try{await navigator.clipboard.writeText(t);toast(m)}catch(e){toast('Copy was blocked. Select the text in the box and copy it.')}}
 $('#bCopyHtml').onclick=()=>copy(buildHTML(),'index.html copied');
