@@ -1,0 +1,1165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LARA panel designer</title>
+<meta name="author" content="Daniel Kong">
+<meta name="copyright" content="© 2026 Daniel Kong. All rights reserved.">
+<meta name="claude:search" content="A drag-and-drop designer for touch panel pages used with Lightware LARA room control. Place, move and delete buttons, labels, sliders, images and boxes on a canvas sized for common touch screens, give each one an HTML id, and start from meeting room, board room, townhall or automated room templates, add a PTZ camera control block, and export index.html and style.css as a ZIP with step-by-step LARA rule setup instructions and a list of element ids. Works like a simple UI builder or wireframe tool for AV control panels, styled like a retro 2010 code editor with a slight 8-bit look in Times New Roman.">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0a0d18);--zone:light-dark(#eef2ff,#111a33);--ink:light-dark(#0b1020,#e6eaf5);--mute:light-dark(#4b5570,#9aa3bd);
+--line:light-dark(#d5dcf2,#24304f);--blue:#1240e0;--blue2:light-dark(#1240e0,#6d8dff);--stage:light-dark(#dfe5f7,#060913);--err:light-dark(#b42318,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 Inter,system-ui,sans-serif;overflow:hidden;display:flex;flex-direction:column}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;margin:0;font-weight:600}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--blue2);outline-offset:2px}
+
+header{background:var(--blue);color:#fff;display:flex;align-items:center;gap:10px;padding:8px 14px;flex-wrap:wrap}
+header h1{font-size:19px;margin-right:auto;letter-spacing:-.01em}
+header h1 small{font:400 13px Inter,sans-serif;opacity:.8;margin-left:8px}
+.hb{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.28);color:#fff;border-radius:7px;padding:0 12px;min-height:36px;display:inline-flex;align-items:center;gap:6px}
+.hb:hover{background:rgba(255,255,255,.22)}
+.hb.pri{background:#fff;color:var(--blue);border-color:#fff;font-weight:600}
+.hb[aria-pressed=true]{background:#fff;color:var(--blue)}
+.hb:disabled{opacity:.4;cursor:default}
+
+main{flex:1;display:grid;grid-template-columns:240px minmax(0,1fr) 280px;min-height:0}
+aside{background:var(--zone);overflow:auto;padding:12px}
+aside h2{font-size:13px;color:var(--mute);margin:14px 0 6px;font-weight:600}
+aside h2:first-child{margin-top:0}
+.pal{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.pal button{background:var(--bg);border:1px solid var(--line);border-radius:8px;min-height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:12.5px}
+.pal button:hover{border-color:var(--blue2)}
+.pal svg{width:22px;height:22px;stroke:var(--blue2);fill:none;stroke-width:1.8}
+.layers{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
+.layers li{display:flex;align-items:center;gap:4px}
+.layers li input{width:18px;height:18px;flex:none;margin:0 2px;accent-color:var(--blue2)}
+.layers li button.x{width:32px;min-height:32px;flex:none;display:flex;justify-content:center;align-items:center;background:none;border:1px solid transparent;border-radius:6px;color:var(--err);font-size:18px;line-height:1;padding:0}
+.layers li button.x:hover{border-color:var(--err)}
+.lbar{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 6px}.lbar .tb{min-height:30px;padding:0 8px;font-size:12.5px}
+.layers li button.it{flex:1;width:auto;text-align:left;background:none;border:1px solid transparent;border-radius:6px;padding:5px 8px;display:flex;gap:6px;align-items:baseline}
+.layers li button.it:hover{background:var(--bg)}
+.layers li button.it.on{background:var(--bg);border-color:var(--blue2)}
+.layers code{font:12.5px ui-monospace,Menlo,monospace;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.layers span{font-size:11.5px;color:var(--mute);margin-left:auto;flex:none}
+.hint{font-size:12.5px;color:var(--mute);margin:6px 0}
+
+.center{display:flex;flex-direction:column;min-height:0;background:var(--stage)}
+.tabs{display:flex;gap:4px;padding:8px 10px 0;align-items:flex-end;overflow-x:auto;background:var(--zone);border-bottom:1px solid var(--line)}
+.tab{border:1px solid var(--line);border-bottom:0;background:var(--bg);opacity:.75;border-radius:8px 8px 0 0;padding:6px 12px;min-height:36px;white-space:nowrap;flex:none}
+.tab.on{opacity:1;font-weight:600;color:var(--blue2);box-shadow:inset 0 3px 0 var(--blue2)}
+.tab.pdel{opacity:1;margin-left:-2px;padding:6px 10px;color:var(--err);font-size:17px;line-height:1}.tab.pdel.sure{font-size:13.5px;font-weight:600;background:var(--err);color:#fff;border-color:var(--err)}
+.tab.add{opacity:1;background:none;border-style:dashed}
+.tools{display:flex;gap:6px;align-items:center;padding:6px 10px;flex-wrap:wrap;border-bottom:1px solid var(--line);background:var(--bg);font-size:13px}
+.tools select,.tools input[type=number]{background:var(--bg);border:1px solid var(--line);border-radius:6px;min-height:32px;padding:0 6px}
+.tools label{display:inline-flex;align-items:center;gap:5px;color:var(--mute)}
+.tb{background:var(--bg);border:1px solid var(--line);border-radius:6px;min-height:32px;padding:0 10px}
+.tb:hover{border-color:var(--blue2)}
+.tb:disabled{opacity:.4;cursor:default}
+.sep{width:1px;height:22px;background:var(--line)}
+#stage{flex:1;overflow:auto;position:relative;padding:28px}
+#wrap{position:relative;margin:auto}
+#art{position:absolute;left:0;top:0;transform-origin:0 0;overflow:hidden;box-shadow:0 10px 40px rgba(0,0,0,.25),0 0 0 1px rgba(0,0,0,.2)}
+#art.grid::after{content:"";position:absolute;inset:0;pointer-events:none;background-image:linear-gradient(rgba(127,140,180,.18) 1px,transparent 1px),linear-gradient(90deg,rgba(127,140,180,.18) 1px,transparent 1px);background-size:var(--g) var(--g);z-index:9999}
+.lp-el{position:absolute;box-sizing:border-box;margin:0;padding:0;font:inherit;user-select:none;-webkit-user-select:none;touch-action:none}
+.lp-btn,.lp-label{display:flex;align-items:center;padding:0 10px;line-height:1.15;overflow:hidden;white-space:pre-wrap}
+.lp-btn{cursor:pointer;border:0}
+.ed .lp-el{cursor:move}
+.ed .lp-el *{pointer-events:none}
+.ed .lp-el.sel{outline:calc(2px / var(--z)) solid #3b82f6;outline-offset:calc(1px / var(--z))}
+.ed .lp-el:not(.sel):hover{outline:calc(1px / var(--z)) dashed #3b82f6}
+.h{position:absolute;width:calc(11px / var(--z));height:calc(11px / var(--z));background:#fff;border:calc(1.5px / var(--z)) solid #3b82f6;border-radius:2px;pointer-events:auto!important;z-index:2}
+.h[data-h=nw]{left:0;top:0;transform:translate(-50%,-50%);cursor:nwse-resize}
+.h[data-h=ne]{right:0;top:0;transform:translate(50%,-50%);cursor:nesw-resize}
+.h[data-h=sw]{left:0;bottom:0;transform:translate(-50%,50%);cursor:nesw-resize}
+.h[data-h=se]{right:0;bottom:0;transform:translate(50%,50%);cursor:nwse-resize}
+.h[data-h=n]{left:50%;top:0;transform:translate(-50%,-50%);cursor:ns-resize}
+.h[data-h=s]{left:50%;bottom:0;transform:translate(-50%,50%);cursor:ns-resize}
+.h[data-h=w]{left:0;top:50%;transform:translate(-50%,-50%);cursor:ew-resize}
+.h[data-h=e]{right:0;top:50%;transform:translate(50%,-50%);cursor:ew-resize}
+.tagid{position:absolute;left:0;top:0;transform:translateY(-100%);font:calc(11px / var(--z))/1.4 ui-monospace,Menlo,monospace;background:#3b82f6;color:#fff;padding:0 calc(4px / var(--z));white-space:nowrap;border-radius:2px 2px 0 0}
+.lp-img{display:block;object-fit:contain}
+.filebtn{position:relative;display:inline-flex;align-items:center;justify-content:center;margin-top:6px;min-height:40px;cursor:pointer}.filebtn:focus-within{outline:2px solid var(--blue2)}
+#pCode{max-height:220px;font-size:11.5px;white-space:pre-wrap;word-break:break-all}
+.lp-el.editing{outline:2px solid #f59e0b!important;user-select:text!important;-webkit-user-select:text!important;cursor:text!important}
+.lp-img.empty{background:repeating-linear-gradient(45deg,rgba(148,163,184,.25) 0 8px,rgba(148,163,184,.1) 8px 16px);display:flex;align-items:center;justify-content:center;color:#94a3b8;font-size:14px}
+.lp-slider{cursor:pointer}
+
+#props{display:flex;flex-direction:column;gap:2px}
+.f{display:grid;grid-template-columns:92px minmax(0,1fr);gap:8px;align-items:center;margin:4px 0}
+.f>span{font-size:12.5px;color:var(--mute)}
+.f input:not([type=checkbox]):not([type=color]),.f select,.f textarea{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:5px 8px;min-height:34px;font-size:14px}
+.f textarea{resize:vertical;min-height:60px;font-family:ui-monospace,Menlo,monospace;font-size:12.5px}
+.f input[type=color]{width:44px;height:34px;padding:2px;border:1px solid var(--line);border-radius:6px;background:var(--bg)}
+.f .row{display:flex;gap:6px;align-items:center}
+.f.id input{font-family:ui-monospace,Menlo,monospace;font-weight:600;color:var(--blue2)}
+.xy{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.xy label{display:flex;flex-direction:column;font-size:11px;color:var(--mute)}
+.xy input{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:4px 6px;min-height:32px;font-size:13.5px;color:var(--ink)}
+.err{color:var(--err);font-size:12.5px;min-height:0}
+.acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.acts .tb{flex:1 1 auto}
+.tb.danger{color:var(--err)}
+
+/* preview */
+.pv .lp-btn:active{filter:brightness(1.25)}
+.pvbar{display:none}
+.pv .pvbar{display:flex}
+
+/* modal */
+dialog{border:0;border-radius:12px;padding:0;width:min(980px,94vw);max-height:90vh;background:var(--bg);color:var(--ink);box-shadow:0 30px 80px rgba(0,0,0,.4)}
+dialog::backdrop{background:rgba(5,10,30,.55)}
+.mh{background:var(--blue);color:#fff;padding:14px 18px;display:flex;align-items:center;gap:10px}
+.mh h2{font-size:20px;margin-right:auto}
+.mb{padding:14px 18px;overflow:auto;max-height:calc(90vh - 64px)}
+.mtabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.mtabs button{border:1px solid var(--line);background:var(--zone);border-radius:999px;padding:0 14px;min-height:34px}
+.mtabs button.on{background:var(--blue2);border-color:var(--blue2);color:#fff}
+pre{background:var(--zone);border:1px solid var(--line);border-radius:8px;padding:12px;font:12.5px/1.5 ui-monospace,Menlo,monospace;max-height:52vh;overflow:auto;margin:0;white-space:pre}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12.5px;color:var(--mute);font-weight:600}
+td code{font:12.5px ui-monospace,Menlo,monospace;color:var(--blue2);font-weight:600}
+.guide h2{font-size:17px;color:var(--blue2);margin:18px 0 6px}.guide h2:first-child{margin-top:4px}.guide ol{padding-left:22px;margin:6px 0}.guide li{margin:4px 0}
+.guide .card{border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:8px 0}.guide h3{font-size:14.5px;margin:0 0 4px}.guide h3 span{font-weight:400;color:var(--mute)}
+.guide th{width:100px;border:0;padding:3px 0}.guide td{border:0;padding:3px 0}.guide code{font:12.5px ui-monospace,Menlo,monospace;background:var(--zone);padding:1px 4px;border-radius:3px}.guide .m{color:var(--mute)}
+.tgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:12px}
+.tcard{border:1px solid var(--line);border-radius:10px;background:var(--zone);padding:0;text-align:left;display:flex;flex-direction:column;overflow:hidden}
+.tcard:hover{border-color:var(--blue2)}.tcard svg{display:block;width:100%;height:auto;background:#0b1222}
+.tcard div{padding:10px 12px}.tcard b{font:600 16px "Space Grotesk",Inter,sans-serif;display:block}.tcard small{color:var(--mute);font-size:13px;display:block;margin-top:2px}.tcard i{font-style:normal;color:var(--blue2);font-size:12.5px;display:block;margin-top:6px}
+.note{background:var(--zone);border-left:3px solid var(--blue2);padding:10px 12px;border-radius:0 8px 8px 0;font-size:13.5px;margin:12px 0 0}
+.note p{margin:0 0 6px}.note p:last-child{margin:0}
+.mrow{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.mrow .tb{min-height:38px}
+.tb.pri{background:var(--blue2);color:#fff;border-color:var(--blue2);font-weight:600}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#0b1020;color:#fff;padding:9px 16px;border-radius:8px;font-size:13.5px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:99}
+#toast.on{opacity:1}
+.drop{border:1px dashed var(--line);border-radius:8px;padding:8px;text-align:center;font-size:12.5px;color:var(--mute)}
+
+@media(max-width:1350px){header h1 small{display:none}}
+.hb{padding:0 10px}
+@media(max-width:1000px){main{grid-template-columns:180px minmax(0,1fr) 250px}}
+@media(max-width:760px){body{overflow:auto;height:auto}main{grid-template-columns:1fr;grid-template-rows:auto 70vh auto}aside{max-height:none}#stage{padding:14px}}
+@media(prefers-reduced-motion:reduce){#toast{transition:none}}
+.stack td{}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+/* ===== retro 2010 coder skin, slightly 8-bit (designer UI only, never the panel canvas) ===== */
+:root,:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark;
+--bg:#1d2b53;--zone:#141a36;--ink:#fff1e8;--mute:#c2c3c7;--line:#000000;--blue:#29adff;--blue2:#29adff;--stage:#0b0f22;--err:#ff004d;--grn:#00e436;--yel:#ffec27}
+body{background:var(--zone)}
+body,h1,h2,h3,button,input,select,textarea,summary,small{font-family:"Times New Roman",Times,serif}
+:where(header,aside,.tools,.tabs,dialog,#toast,.mrow,.lbar,.acts) :is(button,input,select,textarea,.drop,.tb,.hb,.tab,.tcard,pre,details,.note,.card),
+:where(header,aside,.tools,.tabs,dialog,#toast){border-radius:0!important}
+code,pre,.layers code,td code,.f.id input,#pCode,.tagid{font-family:"Courier New",Courier,monospace!important}
+header{background:#000;border-bottom:4px solid transparent;border-image:repeating-linear-gradient(90deg,#ff004d 0 8px,#ffa300 8px 16px,#ffec27 16px 24px,#00e436 24px 32px,#29adff 32px 40px,#83769c 40px 48px) 4}
+header h1{color:var(--grn);font-size:24px;letter-spacing:0;text-shadow:3px 3px 0 #000}
+header h1 small{font:italic 15px "Times New Roman",Times,serif;color:#c2c3c7;text-shadow:none}
+.cur{animation:blink 1s steps(1) infinite;color:var(--grn)}@keyframes blink{50%{opacity:0}}
+.hb,.tb,.tab,.pal button,.mtabs button,.tcard,.layers li button.x{border:2px solid #000!important;box-shadow:3px 3px 0 #000;font-size:15px}
+.hb{background:#1d2b53;color:#fff1e8}.hb:hover{background:#29adff;color:#000}
+.hb.pri,.tb.pri{background:var(--yel)!important;color:#000!important;border-color:#000!important}
+.hb[aria-pressed=true]{background:var(--grn);color:#000}
+:is(.hb,.tb,.tab,.pal button,.mtabs button,.tcard):active{transform:translate(2px,2px);box-shadow:1px 1px 0 #000}
+.tb{background:#29366f;color:#fff1e8}.tb:hover{background:#3b4a8f;border-color:#000}
+.tb.danger{color:#fff1e8;background:#7e2553}.tb.danger:hover{background:#ff004d}
+.tb:disabled,.hb:disabled{opacity:.45;box-shadow:none}
+aside{background:var(--zone);border-right:2px solid #000;border-left:2px solid #000}
+aside h2,#props h2{color:var(--yel)!important;font-size:15px!important;text-transform:none;text-shadow:2px 2px 0 #000}
+.pal button{background:#1d2b53;color:#fff1e8}.pal button:hover{background:#29366f}
+.pal svg{stroke:var(--yel);shape-rendering:crispEdges;stroke-width:2.2}
+.layers li button.it.on{background:#29366f;border-color:var(--grn)}
+.layers li button.x{background:#7e2553;color:#fff1e8;box-shadow:2px 2px 0 #000}
+.layers li input{accent-color:var(--grn)}
+.tabs{background:#000;border-bottom:2px solid #000}
+.tab{background:#1d2b53;color:#c2c3c7;opacity:1;border-bottom:2px solid #000!important}
+.tab.on{background:var(--grn);color:#000;box-shadow:3px 3px 0 #000}
+.tab.add{background:#000;color:var(--yel);border-style:dashed!important}
+.tab.pdel{background:#7e2553;color:#fff1e8}.tab.pdel.sure{background:#ff004d}
+.tools{background:#141a36;border-bottom:2px solid #000;color:var(--ink)}
+.tools label{color:var(--mute)}
+.tools select,.tools input[type=number],.f input:not([type=checkbox]):not([type=color]),.f select,.f textarea,.xy input{background:#000!important;color:var(--grn)!important;border:2px solid #5f574f!important;border-radius:0!important}
+.f input[type=color]{border:2px solid #000;border-radius:0;background:#000}
+#stage{background-color:#0b0f22;background-image:linear-gradient(45deg,#11173a 25%,transparent 25%,transparent 75%,#11173a 75%),linear-gradient(45deg,#11173a 25%,transparent 25%,transparent 75%,#11173a 75%);background-size:16px 16px;background-position:0 0,8px 8px}
+#art{box-shadow:8px 8px 0 #000,0 0 0 3px #fff1e8}
+dialog{border:3px solid #fff1e8;box-shadow:10px 10px 0 #000;background:var(--bg)}
+.mh{background:#000;border-bottom:4px solid var(--grn)}.mh h2{color:var(--grn);text-shadow:3px 3px 0 #000}
+pre,#pCode{background:#000;color:var(--grn);border:2px solid #5f574f;border-radius:0}
+.mtabs button{background:#1d2b53;color:#fff1e8}.mtabs button.on{background:var(--grn);color:#000;border-color:#000}
+.note{background:#000;border-left:4px solid var(--yel)}
+#toast{bottom:44px}
+#legal{flex:none;display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;padding:4px 14px;font-size:12px;color:#c2c3c7;background:#000;border-top:2px solid #333}
+#legal a,#legal button{color:#ffec27;background:none;border:0;padding:0;font:inherit;cursor:pointer;text-decoration:underline}
+#adlg .mb p{margin:0 0 10px;line-height:1.5}
+.drop{border:2px dashed #5f574f}
+.tcard{background:#141a36;color:var(--ink)}.tcard i{color:var(--yel)}
+.guide h2{color:var(--yel)}.guide code,td code{color:var(--grn);background:#000}
+th{color:var(--yel)}
+#toast{background:#000;color:var(--grn);border:2px solid var(--grn);box-shadow:4px 4px 0 #000;font-family:"Courier New",Courier,monospace}
+::-webkit-scrollbar{width:14px;height:14px}::-webkit-scrollbar-track{background:#000}::-webkit-scrollbar-thumb{background:#5f574f;border:3px solid #000}
+:focus-visible{outline:2px dashed var(--yel);outline-offset:2px}
+@media(prefers-reduced-motion:reduce){.cur{animation:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>UI Panel Designer<span class="cur">_</span> <small>Lay out touch panel pages, export HTML for LARA</small></h1>
+  <button class="hb" id="bUndo" title="Undo (Ctrl+Z)">Undo</button>
+  <button class="hb" id="bRedo" title="Redo (Ctrl+Y)">Redo</button>
+  <button class="hb" id="bPrev" aria-pressed="false">Preview</button>
+  <button class="hb" id="bNew">Templates</button>
+  <button class="hb" id="bOpen">Open project</button>
+  <button class="hb" id="bSave">Save project</button>
+  <button class="hb pri" id="bExport">Export for LARA</button>
+  <input type="file" id="fOpen" accept=".json,application/json" hidden>
+</header>
+
+<main>
+  <aside>
+    <h2>Add to page</h2>
+    <div class="pal" id="pal">
+      <button data-add="button"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="10" rx="3"/></svg>Button</button>
+      <button data-add="label"><svg viewBox="0 0 24 24"><path d="M5 6h14M12 6v13"/></svg>Label</button>
+      <button data-add="slider"><svg viewBox="0 0 24 24"><path d="M3 12h18"/><circle cx="9" cy="12" r="3" fill="currentColor"/></svg>Slider</button>
+      <button data-add="image"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 16 5-5 4 4 3-3 6 6"/></svg>Image</button>
+      <button data-add="box"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3" stroke-dasharray="3 2"/></svg>Box</button>
+      <button data-add="nav"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="10" rx="3"/><path d="m11 10 3 2-3 2"/></svg>Page link</button>
+      <button data-add="ptz" style="grid-column:1/-1;flex-direction:row;gap:8px"><svg viewBox="0 0 24 24"><rect x="2" y="7" width="13" height="10" rx="2"/><path d="m15 10 6-3v10l-6-3"/></svg>PTZ camera control</button>
+    </div>
+    <p class="hint">Click to add, then drag on the canvas. Double-tap a button or label to type its text. Arrow keys nudge, Shift+arrow moves 10px, Delete removes, Ctrl+D duplicates. To delete, use × in the list below, or tick several and delete them together.</p>
+    <h2>Elements on this page</h2>
+    <div class="lbar"><button class="tb" id="lAll">Select all</button><button class="tb danger" id="lDel" disabled>Delete ticked</button><button class="tb danger" id="lClear">Clear page</button></div>
+    <ul class="layers" id="layers"></ul>
+  </aside>
+
+  <section class="center">
+    <div class="tabs" id="tabs"></div>
+    <div class="tools">
+      <label>Screen
+        <select id="size">
+          <option value="1280x800">10" tablet 1280×800</option>
+          <option value="1920x1200">10" HD 1920×1200</option>
+          <option value="1024x600">7" panel 1024×600</option>
+          <option value="800x480">5" panel 800×480</option>
+          <option value="1920x1080">Full HD 1920×1080</option>
+          <option value="2048x1536">iPad 2048×1536</option>
+          <option value="1080x1920">Portrait 1080×1920</option>
+          <option value="custom">Custom…</option>
+        </select>
+      </label>
+      <span id="custom" hidden><input type="number" id="cw" min="200" max="4000" style="width:76px" aria-label="Width"> × <input type="number" id="ch" min="200" max="4000" style="width:76px" aria-label="Height"></span>
+      <span class="sep"></span>
+      <label>Zoom <select id="zoom"><option value="fit">Fit</option><option value=".5">50%</option><option value=".75">75%</option><option value="1">100%</option></select></label>
+      <label><input type="checkbox" id="gridOn" checked> Snap to grid</label>
+      <select id="gridSz" aria-label="Grid size"><option>5</option><option selected>10</option><option>20</option><option>40</option></select>
+      <span class="sep"></span>
+      <button class="tb" id="bPageSet">Page &amp; panel settings</button>
+      <span class="pvbar" style="gap:6px;align-items:center;color:var(--mute)">Preview: taps flash the feedback colour, page links switch pages.</span>
+    </div>
+    <div id="stage"><div id="wrap"><div id="art"></div></div></div>
+  </section>
+
+  <aside>
+    <div id="props"></div>
+  </aside>
+</main>
+
+<dialog id="dlg">
+  <div class="mh"><h2>Export for LARA</h2><button class="hb" id="dClose">Close</button></div>
+  <div class="mb">
+    <div class="mrow">
+      <button class="tb pri" id="bZip">Download ZIP</button>
+      <button class="tb" id="bCopyHtml">Copy index.html</button>
+      <button class="tb" id="bCopyCss">Copy style.css</button>
+      <button class="tb" id="bCopyIds">Copy id list (CSV)</button>
+      <button class="tb" id="bGuide">Save setup steps</button>
+    </div>
+    <p class="hint" id="zipHint"></p>
+    <div class="mtabs" id="mtabs">
+      <button data-v="guide" class="on">LARA setup steps</button>
+      <button data-v="ids">Element ids</button>
+      <button data-v="html">index.html</button>
+      <button data-v="css">style.css</button>
+      <button data-v="files">Files &amp; upload notes</button>
+    </div>
+    <div id="mview"></div>
+  </div>
+</dialog>
+<dialog id="adlg">
+  <div class="mh"><h2>About UI Panel Designer</h2><button class="hb" id="aClose">Close</button></div>
+  <div class="mb">
+    <p><b>UI Panel Designer</b> lays out touch panel pages and exports HTML and CSS for Lightware LARA user panels. Everything runs in your browser: your projects are kept in this browser's storage and nothing is sent to a server.</p>
+    <p><b>Copyright.</b> © 2026 Daniel Kong. All rights reserved. This tool, its code and its design may not be copied, redistributed, modified, resold or republished without the written permission of the copyright holder. Panels you design and export with it are yours to use.</p>
+    <p><b>Acceptable use.</b> This tool is provided for legitimate design of control panels for AV systems you own or are authorised to configure. It is not intended to be misused for any purpose, including gaining unauthorised access to or control of devices or systems, interfering with other people's equipment, impersonating other products or organisations, or any unlawful activity. You are responsible for how you use it and for the panels you deploy.</p>
+    <p><b>No warranty.</b> The tool is provided as is, without warranty of any kind. Check exported panels on your own unit before relying on them. The author is not liable for any loss or damage from its use.</p>
+    <p><b>Trademarks.</b> Lightware and LARA are trademarks of their respective owner. This is an independent tool and is not made, endorsed or supported by Lightware.</p>
+  </div>
+</dialog>
+<dialog id="tdlg">
+  <div class="mh"><h2>Start from a template</h2><button class="hb" id="tClose">Close</button></div>
+  <div class="mb"><p class="hint" style="margin-top:0">Pick a starting layout. It replaces what is on the canvas now; Undo brings your current design back. Every button already has an id and a note of what it should do in LARA.</p><div class="tgrid" id="tgrid"></div></div>
+</dialog>
+<div id="toast" role="status"></div>
+
+<footer id="legal"><span>© 2026 Daniel Kong. All rights reserved.</span><span>For authorised configuration of your own AV systems only. Not intended to be misused for any purpose.</span><button id="bAbout">About, terms &amp; acceptable use</button></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const KEY='lara-designer-v1';
+const FONTS={system:'system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif',arial:'Arial, Helvetica, sans-serif',verdana:'Verdana, Geneva, sans-serif',trebuchet:'"Trebuchet MS", Tahoma, sans-serif',georgia:'Georgia, "Times New Roman", serif',times:'"Times New Roman", Times, serif'};
+const FONTNAMES={system:'System UI',arial:'Arial',verdana:'Verdana',trebuchet:'Trebuchet',georgia:'Georgia',times:'Times New Roman'};
+const DEF_THEME={bg:'#000000',btn:'#c8102e',fg:'#ffffff',font:'times'};
+function mix(a,b,t){const h=x=>[1,3,5].map(i=>parseInt(x.slice(i,i+2),16));const A=h(a),B=h(b);return '#'+A.map((v,i)=>Math.round(v+(B[i]-v)*t).toString(16).padStart(2,'0')).join('')}
+function styleEl(e,th){
+  if(e.type==='button'||e.type==='nav'){e.bg=th.btn;e.fill=true;e.fg=th.fg;e.bw=1;e.bc=mix(th.btn,'#000000',.3);e.fb=mix(th.btn,'#ffffff',.35)}
+  else if(e.type==='box'){e.bg=mix(th.bg,'#ffffff',.08)}
+  else if(e.type==='label'&&e.fill){e.bg=/-to-/.test(e.id)?mix(th.btn,'#000000',.45):mix(th.bg,'#ffffff',.08)}
+  else if(e.type==='slider'){e.fg=th.btn}
+  return e;
+}
+function applyTheme(D,th){D.theme=Object.assign({},th);D.font=th.font;D.pages.forEach(p=>{p.bg=th.bg;p.els.forEach(e=>styleEl(e,th))});return D}
+const theme=()=>S.theme||DEF_THEME;
+const TYPES={button:'Button',label:'Label',slider:'Slider',image:'Image',box:'Box',nav:'Page link'};
+const PFX={button:'btn',label:'lbl',slider:'sld',image:'img',box:'box',nav:'nav'};
+
+function btn(id,x,y,w,h,text,o={}){return Object.assign({id,type:'button',x,y,w,h,text,size:22,bold:true,fg:'#ffffff',bg:'#1e293b',fill:true,radius:14,bw:1,bc:'#334155',align:'center',fb:'#1d4ed8',op:100},o)}
+function lbl(id,x,y,w,h,text,o={}){return Object.assign({id,type:'label',x,y,w,h,text,size:20,bold:false,fg:'#cbd5e1',bg:'#000000',fill:false,radius:0,bw:0,bc:'#334155',align:'left',op:100},o)}
+function sample(){
+  const m=[
+    lbl('room-title',40,28,700,60,'Meeting room 2',{size:36,bold:true,fg:'#ffffff'}),
+    lbl('status-text',760,28,480,60,'System ready',{align:'right',fg:'#94a3b8'}),
+    {id:'src-panel',type:'box',x:40,y:110,w:780,h:400,bg:'#111c33',fill:true,radius:20,bw:0,bc:'#334155',op:100},
+    lbl('src-heading',70,130,400,40,'Choose a source',{size:22,bold:true,fg:'#e2e8f0'}),
+    btn('src-hdmi1',70,190,230,140,'Laptop\nHDMI'),
+    btn('src-pc',315,190,230,140,'Room PC'),
+    btn('src-wireless',560,190,230,140,'Wireless'),
+    btn('disp-on',70,360,345,110,'Display on',{fb:'#15803d'}),
+    btn('disp-off',445,360,345,110,'Display off',{fb:'#b91c1c'}),
+    {id:'vol-panel',type:'box',x:850,y:110,w:390,h:400,bg:'#111c33',fill:true,radius:20,bw:0,bc:'#334155',op:100},
+    lbl('vol-heading',880,130,330,40,'Volume',{size:22,bold:true,fg:'#e2e8f0'}),
+    btn('vol-up',880,190,160,110,'+',{size:40}),
+    btn('vol-down',1050,190,160,110,'−',{size:40}),
+    {id:'vol-level',type:'slider',x:880,y:320,w:330,h:40,min:0,max:100,val:60,fg:'#3b82f6',op:100},
+    btn('vol-mute',880,380,330,90,'Mute',{fb:'#b45309'}),
+    {id:'go-lights',type:'nav',x:40,y:540,w:380,h:110,text:'Lights',size:24,bold:true,fg:'#0f172a',bg:'#facc15',fill:true,radius:14,bw:0,bc:'#334155',align:'center',fb:'#fde047',goto:'page-lights',op:100},
+    btn('sys-off',860,540,380,110,'Shut down room',{bg:'#7f1d1d',bc:'#991b1b',fb:'#dc2626'}),
+    lbl('footer-note',40,720,1200,40,'Tap a source to show it on the main display',{size:16,fg:'#64748b'})
+  ];
+  const l=[
+    lbl('lights-title',40,28,700,60,'Lights',{size:36,bold:true,fg:'#ffffff'}),
+    btn('light-full',40,140,380,180,'Full'),
+    btn('light-present',450,140,380,180,'Presentation'),
+    btn('light-off',860,140,380,180,'Off'),
+    {id:'light-level',type:'slider',x:40,y:380,w:1200,h:50,min:0,max:100,val:80,fg:'#facc15',op:100},
+    {id:'go-main',type:'nav',x:40,y:640,w:300,h:110,text:'‹ Back',size:24,bold:true,fg:'#ffffff',bg:'#334155',fill:true,radius:14,bw:0,bc:'#334155',align:'center',fb:'#475569',goto:'page-main',op:100}
+  ];
+  return {name:'Meeting room 2',w:1280,h:800,font:'system',head:'',fit:true,pages:[{id:'page-main',name:'Main',bg:'#0b1222',img:null,els:m},{id:'page-lights',name:'Lights',bg:'#0b1222',img:null,els:l}]};
+}
+
+/* ---------- preset templates ---------- */
+const BG='#0b1222';
+function box(id,x,y,w,h,o={}){return Object.assign({id,type:'box',x,y,w,h,bg:'#111c33',fill:true,radius:20,bw:0,bc:'#334155',op:100},o)}
+function sld(id,x,y,w,h,note,o={}){return Object.assign({id,type:'slider',x,y,w,h,min:0,max:100,val:50,fg:'#3b82f6',note,op:100},o)}
+function nb(k,x,y,w,h,text,o={}){return btn(k,x,y,w,h,text,Object.assign({size:22},o))}
+function navBar(pages,me){
+  const n=pages.length,g=12,w=Math.floor((1200-g*(n-1))/n);
+  return pages.map(([key,name],i)=>{
+    const id=`${me}-to-${key}`,x=40+i*(w+g);
+    return key===me?lbl(id,x,700,w,76,name,{align:'center',bold:true,size:22,fg:'#ffffff',fill:true,bg:'#1240e0',radius:14})
+      :{id,type:'nav',x,y:700,w,h:76,text:name,size:22,bold:true,fg:'#e2e8f0',bg:'#1e293b',fill:true,radius:14,bw:1,bc:'#334155',align:'center',fb:'#334155',goto:'page-'+key,op:100};
+  });
+}
+function title(id,t,sub){return [lbl(id+'-title',40,24,800,60,t,{size:34,bold:true,fg:'#ffffff'}),lbl(id+'-status',840,24,400,60,sub,{align:'right',fg:'#94a3b8',size:18})]}
+function mk(name,pageDefs){
+  const keys=pageDefs.map(p=>[p[0],p[1]]);
+  return {name,w:1280,h:800,font:'system',head:'',fit:true,pages:pageDefs.map(([key,pname,els])=>({id:'page-'+key,name:pname,bg:BG,img:null,els:[...els,...(keys.length>1?navBar(keys,key):[])]}))};
+}
+function srcGrid(pfx,list,x,y,w,cols){
+  const g=14,bw=Math.floor((w-g*(cols-1))/cols);
+  return list.map(([k,t],i)=>nb(`${pfx}-${k}`,x+(i%cols)*(bw+g),y+Math.floor(i/cols)*(124),bw,110,t,{note:`Switcher: route ${t.replace('\n',' ')} to the display`}));
+}
+function volBlock(pfx,x,y,label){
+  return [box(pfx+'-panel',x,y,360,420),lbl(pfx+'-heading',x+24,y+16,300,40,label,{size:22,bold:true,fg:'#e2e8f0'}),
+    nb(pfx+'-up',x+24,y+70,150,100,'+',{size:40,note:'Audio: volume up one step'}),nb(pfx+'-down',x+186,y+70,150,100,'−',{size:40,note:'Audio: volume down one step'}),
+    sld(pfx+'-level',x+24,y+190,312,40,'Audio: volume level (check that LARA receives the value)',{val:60}),
+    nb(pfx+'-mute',x+24,y+250,312,90,'Mute',{fb:'#b45309',note:'Audio: toggle mute'})];
+}
+const TEMPLATES=[
+ {k:'byod',n:'BYOD / MTR',d:'Just two buttons: switch the room to your own laptop (BYOD) or to Microsoft Teams Rooms (MTR).',make:()=>mk('BYOD / MTR',[
+  ['main','Room',[...title('main','Meeting room','Choose a mode'),
+    nb('mode-byod',40,140,590,560,'BYOD\nBring your own device',{size:40,bg:'#1e293b',fb:'#1d4ed8',note:'Switch room to BYOD: route the laptop input to the display and USB camera/mic to the laptop'}),
+    nb('mode-mtr',650,140,590,560,'MTR\nMicrosoft Teams Rooms',{size:40,bg:'#1e293b',fb:'#5b5fc7',note:'Switch room to MTR: route the Teams Room PC to the display and camera/mic to the Teams Room'})]]
+ ])},
+ {k:'meeting',n:'Meeting room',d:'Huddle or meeting room: pick a source, display on/off, volume, and a lights page.',make:()=>mk('Meeting room',[
+  ['main','Room',[...title('main','Meeting room','Ready'),box('src-panel',40,110,800,560),lbl('src-heading',70,126,400,40,'Show on screen',{size:22,bold:true,fg:'#e2e8f0'}),
+    ...srcGrid('src',[['hdmi','Laptop\nHDMI'],['usbc','Laptop\nUSB-C'],['wireless','Wireless']],70,180,740,3),
+    nb('disp-on',70,320,360,110,'Display on',{fb:'#15803d',note:'Display: power on'}),nb('disp-off',450,320,360,110,'Display off',{fb:'#b91c1c',note:'Display: power off'}),
+    nb('room-off',70,540,740,100,'End meeting',{bg:'#7f1d1d',bc:'#991b1b',fb:'#dc2626',note:'All off: display off, lights to default'}),
+    ...volBlock('vol',880,110,'Volume')]],
+  ['lights','Lights',[...title('lights','Lights',''),
+    nb('light-full',40,130,380,180,'Full',{note:'Lighting: recall scene Full'}),nb('light-present',450,130,380,180,'Presentation',{note:'Lighting: recall scene Presentation'}),nb('light-off',860,130,380,180,'Off',{note:'Lighting: all off'}),
+    sld('light-level',40,380,1200,50,'Lighting: dim level',{val:80,fg:'#facc15'})]]
+ ])},
+ {k:'board',n:'Board room',d:'Larger table room: two displays, video call, mic mute, camera with seat presets, lights and blinds.',make:()=>mk('Board room',[
+  ['main','Presentation',[...title('main','Board room','Ready'),box('src-panel',40,110,800,560),lbl('src-heading',70,126,500,40,'Choose a source',{size:22,bold:true,fg:'#e2e8f0'}),
+    ...srcGrid('src',[['table1','Table\nHDMI 1'],['table2','Table\nHDMI 2'],['pc','Room PC'],['call','Video call'],['wireless','Wireless'],['cam','Camera\npreview']],70,180,740,3),
+    lbl('disp-heading',70,430,300,36,'Displays',{size:20,bold:true,fg:'#e2e8f0'}),
+    nb('disp-left',70,470,240,90,'Left screen',{size:20,note:'Display left: power on/off'}),nb('disp-right',320,470,240,90,'Right screen',{size:20,note:'Display right: power on/off'}),nb('disp-both',570,470,240,90,'Both',{size:20,note:'Both displays: power on'}),
+    nb('room-off',70,580,740,70,'Shut down room',{size:20,bg:'#7f1d1d',bc:'#991b1b',fb:'#dc2626',note:'All off: displays, call, lights to default'}),
+    ...volBlock('vol',880,110,'Volume'),nb('mic-mute',880,540,360,110,'Mute all mics',{bg:'#7c2d12',fb:'#dc2626',note:'DSP: mute ceiling and table mics'})]],
+  ['camera','Camera',[...title('camera','Camera',''),...ptzEls('ptz',40,110),box('seat-panel',640,110,600,480),lbl('seat-heading',670,126,400,40,'Seat presets',{size:22,bold:true,fg:'#e2e8f0'}),
+    ...[['chair','Chair'],['left','Left side'],['right','Right side'],['wide','Whole room'],['front','Presenter'],['door','Door end']].map(([k,t],i)=>nb('seat-'+k,670+(i%2)*275,180+Math.floor(i/2)*130,260,110,t,{note:`Camera: recall preset "${t}"`}))]],
+  ['env','Lights & blinds',[...title('env','Lights & blinds',''),
+    nb('light-meeting',40,130,290,150,'Meeting',{note:'Lighting: scene Meeting'}),nb('light-present',345,130,290,150,'Presentation',{note:'Lighting: scene Presentation'}),nb('light-call',650,130,290,150,'Video call',{note:'Lighting: scene Video call'}),nb('light-off',955,130,285,150,'Off',{note:'Lighting: all off'}),
+    sld('light-level',40,320,1200,50,'Lighting: dim level',{val:80,fg:'#facc15'}),
+    nb('blind-up',40,420,380,140,'Blinds up',{note:'Blinds: raise'}),nb('blind-stop',450,420,380,140,'Stop',{note:'Blinds: stop',fb:'#b91c1c'}),nb('blind-down',860,420,380,140,'Blinds down',{note:'Blinds: lower'})]]
+ ])},
+ {k:'townhall',n:'Townhall',d:'Large space: one-tap stage modes, mic channels, program audio, multiple cameras and lighting scenes.',make:()=>mk('Townhall',[
+  ['stage','Stage',[...title('stage','Townhall','Stage ready'),lbl('mode-heading',40,100,600,40,'Stage mode',{size:22,bold:true,fg:'#e2e8f0'}),
+    ...[['present','Presentation','Projector on, lectern PC, stage lights'],['qa','Q & A','Audience mics live, house lights up'],['video','Play video','Video source, house lights down'],['break','Break','Holding slide, music on, mics muted']].map(([k,t,d],i)=>nb('mode-'+k,40+(i%2)*610,150+Math.floor(i/2)*170,590,150,t,{size:30,note:`Scene "${t}": ${d}`})),
+    nb('proj-on',40,500,390,100,'Projectors on',{fb:'#15803d',note:'Projectors: power on, screens down'}),nb('proj-off',445,500,390,100,'Projectors off',{fb:'#b91c1c',note:'Projectors: power off, screens up'}),
+    nb('stream',850,500,390,100,'Start stream',{fb:'#dc2626',note:'Streaming encoder: start/stop'}),
+    nb('room-off',40,612,1200,70,'End event',{size:20,bg:'#7f1d1d',bc:'#991b1b',fb:'#dc2626',note:'All off and reset audio'})]],
+  ['audio','Audio',[...title('audio','Audio',''),
+    ...[['lectern','Lectern'],['hh1','Handheld 1'],['hh2','Handheld 2'],['lav','Lapel mic'],['aud','Audience mics']].map(([k,t],i)=>{const x=40+i*244;return [box(`mic-${k}-panel`,x,110,228,440,{radius:16}),lbl(`mic-${k}-name`,x+14,124,200,36,t,{size:18,bold:true,fg:'#e2e8f0',align:'center'}),nb(`mic-${k}-up`,x+14,174,200,90,'+',{size:34,note:`DSP: ${t} level up`}),nb(`mic-${k}-down`,x+14,274,200,90,'−',{size:34,note:`DSP: ${t} level down`}),nb(`mic-${k}-mute`,x+14,384,200,140,'Mute',{fb:'#b45309',note:`DSP: ${t} mute toggle`})]}).flat(),
+    nb('prog-up',40,570,290,110,'Program +',{note:'DSP: program audio up'}),nb('prog-down',345,570,290,110,'Program −',{note:'DSP: program audio down'}),nb('prog-mute',650,570,290,110,'Program mute',{fb:'#b45309',note:'DSP: program audio mute'}),nb('all-mute',955,570,285,110,'Mute all',{bg:'#7c2d12',fb:'#dc2626',note:'DSP: mute every mic'})]],
+  ['cams','Cameras',[...title('cams','Cameras',''),...ptzEls('ptz',40,110),box('camsel-panel',640,110,600,480),lbl('camsel-heading',670,126,400,40,'Control camera',{size:22,bold:true,fg:'#e2e8f0'}),
+    ...[['1','Stage left'],['2','Stage right'],['3','Audience']].map(([k,t],i)=>nb('cam-sel-'+k,670,180+i*120,540,105,`Cam ${k}: ${t}`,{note:`Point the PTZ buttons at camera ${k} (${t})`}))]],
+  ['lights','Lights',[...title('lights','Lights',''),
+    ...[['house','House full'],['stage','Stage wash'],['present','Presentation'],['video','Video'],['dim','House dim'],['off','All off']].map(([k,t],i)=>nb('light-'+k,40+(i%3)*410,130+Math.floor(i/3)*190,390,170,t,{note:`Lighting: scene ${t}`}))]]
+ ])},
+ {k:'auto',n:'Meeting room with automation',d:'Start and end meeting buttons that run whole sequences, occupancy status, and switches for the automatic rules.',make:()=>mk('Meeting room (automated)',[
+  ['main','Room',[...title('main','Meeting room','Room free'),
+    nb('meet-start',40,110,590,220,'Start meeting',{size:36,bg:'#14532d',bc:'#166534',fb:'#16a34a',note:'Sequence: display on, lights to Meeting, last source, audio to default'}),
+    nb('meet-end',650,110,590,220,'End meeting',{size:36,bg:'#7f1d1d',bc:'#991b1b',fb:'#dc2626',note:'Sequence: display off, mics muted, lights off after 1 min'}),
+    lbl('occ-label',40,350,800,40,'Occupancy: waiting for sensor',{size:20,fg:'#94a3b8',fill:true,bg:'#111c33',radius:10}),
+    box('src-panel',40,400,800,280),lbl('src-heading',70,412,400,36,'Source',{size:20,bold:true,fg:'#e2e8f0'}),
+    ...srcGrid('src',[['hdmi','Laptop'],['pc','Room PC'],['wireless','Wireless']],70,456,740,3),
+    nb('mic-mute',70,580,740,80,'Mute mics',{size:20,fb:'#b45309',note:'DSP: mic mute toggle'}),
+    box('vol-panel',880,400,360,280),lbl('vol-heading',904,412,300,36,'Volume',{size:20,bold:true,fg:'#e2e8f0'}),
+    nb('vol-up',904,456,150,100,'+',{size:40,note:'Audio: volume up'}),nb('vol-down',1066,456,150,100,'−',{size:40,note:'Audio: volume down'}),
+    sld('vol-level',904,580,312,40,'Audio: volume level',{val:60})]],
+  ['auto','Automation',[...title('auto','Automation','Switches turn LARA rules on or off'),
+    ...[['occ-on','Wake room when someone walks in','Rule: occupancy detected → run Start meeting sequence'],['occ-off','Shut down when empty for 15 min','Rule: no occupancy 15 min → run End meeting sequence'],['auto-src','Switch to newest laptop automatically','Rule: new signal on input → route it to display'],['sched-off','Switch everything off at 7 pm','Rule: scheduled time 19:00 → all off'],['daylight','Dim lights in bright daylight','Rule: light sensor level → set dim level']].map(([k,t,d],i)=>[lbl('auto-'+k+'-text',40,110+i*112,900,96,t,{size:22,fg:'#e2e8f0',fill:true,bg:'#111c33',radius:14,align:'left'}),nb('auto-'+k,960,110+i*112,280,96,'On / Off',{size:22,fb:'#15803d',note:d+' (this button turns that rule on or off)'})]).flat()]],
+  ['lights','Lights',[...title('lights','Lights',''),
+    nb('light-full',40,130,380,180,'Full',{note:'Lighting: scene Full'}),nb('light-meeting',450,130,380,180,'Meeting',{note:'Lighting: scene Meeting'}),nb('light-off',860,130,380,180,'Off',{note:'Lighting: all off'}),
+    sld('light-level',40,380,1200,50,'Lighting: dim level',{val:80,fg:'#facc15'})]]
+ ])}
+];
+
+function blank(){return {name:'New panel',w:1280,h:800,font:'system',head:'',fit:true,pages:[{id:'page-main',name:'Main',bg:'#0b1222',img:null,els:[]}]}}
+
+let S, cur=0, sel=null, undo=[], redo=[], last='', pv=false, zoom=1;
+try{const r=localStorage.getItem(KEY);if(r)S=JSON.parse(r)}catch(e){}
+if(!S||!S.pages)S=sample();
+last=JSON.stringify(S);
+let themedNow=false;
+if(!S.theme){applyTheme(S,DEF_THEME);themedNow=true}
+
+const page=()=>S.pages[cur];
+const findEl=id=>page().els.find(e=>e.id===id);
+const allIds=()=>{const a=[];S.pages.forEach(p=>{a.push(p.id);p.els.forEach(e=>a.push(e.id))});return a};
+const idOk=s=>/^[A-Za-z][A-Za-z0-9_-]*$/.test(s);
+function newId(t){const ids=new Set(allIds());let n=1;while(ids.has(PFX[t]+'-'+n))n++;return PFX[t]+'-'+n}
+
+function save(){
+  const now=JSON.stringify(S);
+  if(now===last)return;
+  undo.push(last);if(undo.length>80)undo.shift();redo=[];last=now;
+  try{localStorage.setItem(KEY,now)}catch(e){}
+  ub();
+}
+function ub(){$('#bUndo').disabled=!undo.length;$('#bRedo').disabled=!redo.length}
+function restore(j){S=JSON.parse(j);last=j;if(cur>=S.pages.length)cur=0;if(sel&&!findEl(sel))sel=null;try{localStorage.setItem(KEY,j)}catch(e){}renderAll()}
+$('#bUndo').onclick=()=>{if(!undo.length)return;redo.push(last);restore(undo.pop());ub()};
+$('#bRedo').onclick=()=>{if(!redo.length)return;undo.push(last);restore(redo.pop());ub()};
+
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('on'),2200)}
+
+/* ---------- styles shared by canvas and export ---------- */
+function css(e){
+  const o={left:e.x+'px',top:e.y+'px',width:e.w+'px',height:e.h+'px'};
+  if(e.op!=null&&e.op<100)o.opacity=(e.op/100).toString();
+  if(e.type==='slider'){o['accent-color']=e.fg;return o}
+  if(e.type==='image'){o['object-fit']=e.fit||'contain';if(e.radius)o['border-radius']=e.radius+'px';return o}
+  o['background-color']=e.fill?e.bg:'transparent';
+  if(e.radius)o['border-radius']=e.radius+'px';
+  o.border=e.bw?`${e.bw}px solid ${e.bc}`:'0';
+  if(e.type!=='box'){
+    o.color=e.fg;o['font-size']=e.size+'px';o['font-weight']=e.bold?'700':'400';
+    o['justify-content']={left:'flex-start',center:'center',right:'flex-end'}[e.align||'center'];
+    o['text-align']=e.align||'center';
+  }
+  return o;
+}
+const styleStr=o=>Object.entries(o).map(([k,v])=>k+':'+v).join(';');
+const clsOf=e=>({button:'lp-btn',nav:'lp-btn',label:'lp-label',slider:'lp-slider',image:'lp-img',box:'lp-box'}[e.type]);
+
+function elHTML(e,mode){
+  const st=mode==='canvas'?` style="${esc(styleStr(css(e)))}"`:'';
+  const c=`lp-el ${clsOf(e)}`;
+  const id=mode==='canvas'?`data-id="${esc(e.id)}"`:`id="${esc(e.id)}"`;
+  if(e.type==='button'||e.type==='nav'){
+    const g=e.type==='nav'&&e.goto?` data-goto="${esc(e.goto)}"`:'';
+    return `<button type="button" ${id} class="${c}"${g}${st}>${esc(e.text)}</button>`;
+  }
+  if(e.type==='label')return `<div ${id} class="${c}"${st}>${esc(e.text)}</div>`;
+  if(e.type==='box')return `<div ${id} class="${c}"${st}></div>`;
+  if(e.type==='slider')return `<input type="range" ${id} class="${c}" min="${+e.min}" max="${+e.max}" value="${+e.val}"${st}>`;
+  if(e.type==='image'){
+    if(mode==='canvas'&&!e.img)return `<div ${id} class="${c} empty"${st}>Choose image in settings</div>`;
+    const src=mode==='canvas'?e.img:imgPath(e.id,e.img);
+    return `<img ${id} class="${c}" src="${esc(src||'')}" alt="${esc(e.alt||'')}" draggable="false"${st}>`;
+  }
+  return '';
+}
+function extOf(d){const m=/^data:image\/(png|jpeg|jpg|gif|webp|svg\+xml)/.exec(d||'');if(!m)return 'png';return {jpeg:'jpg','svg+xml':'svg'}[m[1]]||m[1]}
+const imgPath=(id,d)=>d?`img/${id}.${extOf(d)}`:'';
+
+/* ---------- canvas ---------- */
+const art=$('#art'), stage=$('#stage'), wrap=$('#wrap');
+function fitZoom(){
+  const z=$('#zoom').value;
+  if(z==='fit'){const r=stage.getBoundingClientRect();zoom=Math.max(.15,Math.min((r.width-56)/S.w,(r.height-56)/S.h,1.5))}
+  else zoom=+z;
+  art.style.width=S.w+'px';art.style.height=S.h+'px';
+  art.style.transform=`scale(${zoom})`;art.style.setProperty('--z',zoom);
+  wrap.style.width=S.w*zoom+'px';wrap.style.height=S.h*zoom+'px';
+}
+const stageRO=new ResizeObserver(fitZoom);stageRO.observe(stage);
+
+function renderCanvas(){
+  const p=page();
+  art.className=(pv?'pv':'ed')+($('#gridOn').checked&&!pv?' grid':'');
+  art.style.setProperty('--g',$('#gridSz').value+'px');
+  art.style.background=p.img?`${p.bg} url("${p.img}") center/cover no-repeat`:p.bg;
+  art.style.fontFamily=FONTS[S.font]||FONTS.system;
+  art.innerHTML=p.els.map(e=>elHTML(e,'canvas')).join('');
+  if(!pv&&sel){const n=art.querySelector(`[data-id="${CSS.escape(sel)}"]`);if(n)decorate(n)}
+  fitZoom();
+}
+function decorate(n){
+  n.classList.add('sel');
+  if(n.tagName==='IMG'||n.tagName==='INPUT'){ // void elements: overlay
+    const o=document.createElement('div');o.className='lp-el sel';o.dataset.id=n.dataset.id;o.dataset.ov='1';
+    o.style.cssText=`left:${n.style.left};top:${n.style.top};width:${n.style.width};height:${n.style.height};background:transparent`;
+    n.classList.remove('sel');n.after(o);n=o;
+  }
+  n.insertAdjacentHTML('beforeend',`<span class="tagid">#${esc(n.dataset.id)}</span>`+['nw','n','ne','e','se','s','sw','w'].map(h=>`<i class="h" data-h="${h}"></i>`).join(''));
+}
+function updateOne(e){
+  art.querySelectorAll(`[data-id="${CSS.escape(e.id)}"]`).forEach(n=>{
+    const o=css(e);
+    if(n.dataset.ov){n.style.left=o.left;n.style.top=o.top;n.style.width=o.width;n.style.height=o.height}
+    else n.setAttribute('style',styleStr(o));
+  });
+}
+
+let drag=null, lastTap={id:'',t:0};
+function editInline(e){
+  drag=null;
+  const t=document.createElement('textarea');
+  t.className='inl';t.value=e.text||'';
+  t.style.cssText=`position:absolute;left:${e.x}px;top:${e.y}px;width:${Math.max(e.w,120)}px;height:${Math.max(e.h,50)}px;z-index:10000;font-family:inherit;font-weight:${e.bold?700:400};font-size:${e.size}px;line-height:1.15;color:#0b1020;background:#fff;border:3px solid #f59e0b;border-radius:6px;padding:6px;text-align:${e.align||'center'};resize:none`;
+  art.appendChild(t);t.focus();t.select();
+  let done=false;
+  const commit=()=>{if(done)return;done=true;e.text=t.value;t.remove();save();renderCanvas();renderProps();renderLayers()};
+  t.addEventListener('blur',commit);
+  t.addEventListener('keydown',k=>{k.stopPropagation();if((k.key==='Enter'&&!k.shiftKey)||k.key==='Escape'){k.preventDefault();commit()}});
+  t.addEventListener('input',()=>{e.text=t.value;updCode(e)});
+}
+art.addEventListener('pointerdown',ev=>{
+  if(pv||ev.target.closest('.inl'))return;
+  const n=ev.target.closest('[data-id]');
+  if(!n){if(sel){sel=null;renderCanvas();renderProps();renderLayers()}return}
+  const id=n.dataset.id;
+  if(sel!==id){sel=id;renderCanvas();renderProps();renderLayers()}
+  const e=findEl(id);if(!e)return;
+  ev.preventDefault();
+  const now=Date.now(), dbl=lastTap.id===id&&now-lastTap.t<400;lastTap={id,t:now};
+  if(dbl&&'text' in e&&!ev.target.dataset.h){lastTap.t=0;editInline(e);return}
+  const h=ev.target.dataset.h||null;
+  if(e.type==='image'&&!e.ar){const im=art.querySelector(`img[data-id="${CSS.escape(id)}"]`);if(im&&im.naturalWidth)e.ar=im.naturalWidth/im.naturalHeight}
+  drag={id,h,sx:ev.clientX,sy:ev.clientY,o:{x:e.x,y:e.y,w:e.w,h:e.h}};
+  art.setPointerCapture(ev.pointerId);
+});
+art.addEventListener('pointermove',ev=>{
+  if(!drag)return;
+  const e=findEl(drag.id);if(!e)return;
+  const dx=(ev.clientX-drag.sx)/zoom, dy=(ev.clientY-drag.sy)/zoom, o=drag.o;
+  const g=$('#gridOn').checked&&!ev.altKey?+$('#gridSz').value:1, sn=v=>Math.round(v/g)*g;
+  if(!drag.h){e.x=sn(o.x+dx);e.y=sn(o.y+dy)}
+  else{
+    let {x,y,w,h}=o;const H=drag.h;
+    if(H.includes('e'))w=sn(o.x+o.w+dx)-x;
+    if(H.includes('s'))h=sn(o.y+o.h+dy)-y;
+    if(H.includes('w')){x=sn(o.x+dx);w=o.x+o.w-x}
+    if(H.includes('n')){y=sn(o.y+dy);h=o.y+o.h-y}
+    if(w<10){if(H.includes('w'))x=o.x+o.w-10;w=10}
+    if(h<10){if(H.includes('n'))y=o.y+o.h-10;h=10}
+    if(locked(e)){
+      if(H==='n'||H==='s')w=Math.max(10,Math.round(h*e.ar));
+      else{h=Math.max(10,Math.round(w/e.ar));if(H.includes('n'))y=o.y+o.h-h}
+    }
+    Object.assign(e,{x,y,w,h});
+  }
+  updateOne(e);syncXY(e);
+});
+const endDrag=()=>{if(drag){drag=null;save()}};
+art.addEventListener('pointerup',endDrag);art.addEventListener('pointercancel',endDrag);
+
+/* preview behaviour */
+art.addEventListener('click',ev=>{
+  if(!pv)return;
+  const n=ev.target.closest('[data-id]');if(!n)return;
+  const e=findEl(n.dataset.id);if(!e)return;
+  if(e.type==='nav'&&e.goto){const i=S.pages.findIndex(p=>p.id===e.goto);if(i>=0){cur=i;renderAll();return}}
+  if((e.type==='button')&&e.fb){n.style.backgroundColor=e.fb;setTimeout(()=>{n.style.backgroundColor=e.fill?e.bg:'transparent'},350)}
+  toast(`LARA gets: “${e.id}” clicked`);
+});
+
+/* ---------- tabs, layers ---------- */
+function deletePage(i){
+  if(S.pages.length<2)return;
+  const p=S.pages[i];
+  S.pages.splice(i,1);
+  S.pages.forEach(q=>q.els.forEach(x=>{if(x.goto===p.id)x.goto=''}));
+  cur=i>0?i-1:0;
+  sel=null;ticked.clear();save();renderAll();
+  toast(`Deleted page “${p.name}”. Undo brings it back.`);
+}
+function renderTabs(){
+  $('#tabs').innerHTML=S.pages.map((p,i)=>`<button class="tab${i===cur?' on':''}" data-i="${i}">${esc(p.name)}</button>${i===cur&&!pv&&S.pages.length>1?`<button class="tab pdel" data-delp="${i}" title="Delete page ${esc(p.name)}" aria-label="Delete page ${esc(p.name)}">×</button>`:''}`).join('')+(pv?'':`<button class="tab add" id="addPage">+ Page</button>`);
+}
+$('#tabs').addEventListener('click',ev=>{
+  const b=ev.target.closest('button');if(!b)return;
+  if(b.dataset.delp!==undefined){
+    if(!b.dataset.sure){b.dataset.sure='1';b.textContent=`Delete “${page().name}”?`;b.classList.add('sure');return}
+    deletePage(cur);return;
+  }
+  if(b.id==='addPage'){
+    const ids=new Set(allIds());let n=S.pages.length+1;while(ids.has('page-'+n))n++;
+    S.pages.push({id:'page-'+n,name:'Page '+n,bg:page().bg,img:null,els:[]});cur=S.pages.length-1;sel=null;save();renderAll();return;
+  }
+  cur=+b.dataset.i;sel=null;ticked.clear();renderAll();
+});
+let ticked=new Set();
+const grpOf=e=>e.grp||(/^(ptz\d*)-/.exec(e.id)||[])[1]||'';
+function renderLayers(){
+  const els=page().els, have=new Set(els.map(e=>e.id));
+  ticked=new Set([...ticked].filter(i=>have.has(i)));
+  $('#layers').innerHTML=els.length?[...els].reverse().map(e=>`<li><input type="checkbox" data-ck="${esc(e.id)}"${ticked.has(e.id)?' checked':''} aria-label="Tick ${esc(e.id)}"><button class="it${e.id===sel?' on':''}" data-id="${esc(e.id)}" title="${esc(e.id)} (${TYPES[e.type]})"><code>${esc(e.id)}</code></button><button class="x" data-del="${esc(e.id)}" title="Delete ${esc(e.id)}" aria-label="Delete ${esc(e.id)}">×</button></li>`).join(''):'<li class="hint">Nothing here yet. Add an element above.</li>';
+  $('#lDel').disabled=!ticked.size;$('#lDel').textContent=ticked.size?`Delete ticked (${ticked.size})`:'Delete ticked';
+  $('#lAll').textContent=els.length&&ticked.size===els.length?'Untick all':'Select all';
+  $('#lAll').disabled=$('#lClear').disabled=!els.length||pv;
+  const c=$('#lClear');delete c.dataset.sure;c.textContent='Clear page';
+}
+function removeIds(ids,what){
+  ids=new Set(ids);if(!ids.size)return;
+  page().els=page().els.filter(e=>!ids.has(e.id));
+  if(ids.has(sel))sel=null;ids.forEach(i=>ticked.delete(i));
+  save();renderAll();toast(`Deleted ${what}. Undo brings it back.`);
+}
+$('#layers').addEventListener('change',ev=>{const k=ev.target.dataset.ck;if(!k)return;ev.target.checked?ticked.add(k):ticked.delete(k);renderLayers()});
+$('#lAll').onclick=()=>{const els=page().els;if(ticked.size===els.length)ticked.clear();else els.forEach(e=>ticked.add(e.id));renderLayers()};
+$('#lDel').onclick=()=>{const n=ticked.size;removeIds([...ticked],n===1?[...ticked][0]:n+' elements')};
+$('#lClear').onclick=ev=>{const c=ev.currentTarget;if(!c.dataset.sure){c.dataset.sure='1';c.textContent='Tap again to clear';return}removeIds(page().els.map(e=>e.id),'everything on this page')};
+$('#layers').addEventListener('click',ev=>{if(pv)return;const x=ev.target.closest('[data-del]');if(x){removeIds([x.dataset.del],x.dataset.del);return}const b=ev.target.closest('[data-id]');if(!b)return;sel=b.dataset.id;renderCanvas();renderProps();renderLayers()});
+
+/* ---------- add ---------- */
+function addPTZ(){
+  const ids=new Set(allIds());let pf='ptz',n=2;while(ids.has(pf+'-up'))pf='ptz'+(n++);
+  const W=560,H=480,ox=Math.max(0,Math.min(S.w-W,Math.round((S.w-W)/2/10)*10)),oy=Math.max(0,Math.min(S.h-H,Math.round((S.h-H)/2/10)*10));
+  page().els.push(...ptzEls(pf,ox,oy).map(e=>styleEl(e,theme())));sel=pf+'-up';save();renderAll();
+  toast('PTZ block added. Its ids start with “'+pf+'-”.');
+}
+function ptzEls(pf,ox,oy){
+  const W=560,H=480;
+  const B=(k,x,y,w,h,t,note,o={})=>btn(pf+'-'+k,ox+x,oy+y,w,h,t,Object.assign({note,grp:pf,size:k.startsWith('preset')||k==='home'?18:26},o));
+  const mv='Camera module: start moving ';
+  const els=[
+    {id:pf+'-panel',type:'box',grp:pf,x:ox,y:oy,w:W,h:H,bg:'#111c33',fill:true,radius:20,bw:0,bc:'#334155',op:100},
+    lbl(pf+'-title',ox+30,oy+16,400,44,'Camera',{grp:pf,size:22,bold:true,fg:'#e2e8f0'}),
+    B('up',170,70,110,90,'▲',mv+'up (tilt up)'),
+    B('left',50,170,110,90,'◀',mv+'left (pan left)'),
+    B('stop',170,170,110,90,'Stop','Camera module: stop pan/tilt/zoom movement',{size:20,fb:'#b91c1c'}),
+    B('right',290,170,110,90,'▶',mv+'right (pan right)'),
+    B('down',170,270,110,90,'▼',mv+'down (tilt down)'),
+    B('zoom-in',430,70,100,90,'Zoom +','Camera module: zoom in (tele)',{size:20}),
+    B('zoom-out',430,170,100,90,'Zoom −','Camera module: zoom out (wide)',{size:20}),
+    B('home',30,380,115,70,'Home','Camera module: go to home position'),
+    B('preset-1',155,380,115,70,'Preset 1','Camera module: recall preset 1'),
+    B('preset-2',280,380,115,70,'Preset 2','Camera module: recall preset 2'),
+    B('preset-3',405,380,115,70,'Preset 3','Camera module: recall preset 3')
+  ];
+  return els;
+}
+$('#pal').addEventListener('click',ev=>{
+  const b=ev.target.closest('[data-add]');if(!b||pv)return;
+  if(b.dataset.add==='ptz'){addPTZ();return}
+  const t=b.dataset.add, id=newId(t), cx=Math.round(S.w/2/10)*10, cy=Math.round(S.h/2/10)*10;
+  let e;
+  if(t==='button')e=btn(id,cx-110,cy-50,220,100,'Button');
+  if(t==='nav')e=btn(id,cx-110,cy-50,220,100,'Go to page',{type:'nav',goto:S.pages.find((p,i)=>i!==cur)?.id||'',bg:'#334155'});
+  if(t==='label')e=lbl(id,cx-150,cy-25,300,50,'Label text');
+  if(t==='slider')e={id,type:'slider',x:cx-200,y:cy-20,w:400,h:40,min:0,max:100,val:50,fg:'#3b82f6',op:100};
+  if(t==='image')e={id,type:'image',x:cx-120,y:cy-80,w:240,h:160,img:null,fit:'contain',radius:0,alt:'',op:100};
+  if(t==='box')e={id,type:'box',x:cx-200,y:cy-120,w:400,h:240,bg:'#111c33',fill:true,radius:20,bw:0,bc:'#334155',op:100};
+  styleEl(e,theme());
+  if(t==='box')page().els.unshift(e);else page().els.push(e);
+  sel=id;save();renderAll();
+});
+
+/* ---------- properties ---------- */
+const F={
+  text:{l:'Text',t:'area'},size:{l:'Text size',t:'num'},bold:{l:'Bold',t:'chk'},align:{l:'Align',t:'sel',o:['left','center','right']},
+  fg:{l:'Text colour',t:'col'},fill:{l:'Fill',t:'chk'},bg:{l:'Fill colour',t:'col'},radius:{l:'Corner radius',t:'num'},
+  bw:{l:'Border width',t:'num'},bc:{l:'Border colour',t:'col'},fb:{l:'Feedback colour',t:'col',h:'Colour LARA sets when this is active (preview flashes it). Goes into the id list.'},
+  op:{l:'Opacity %',t:'num'},lock:{l:'Keep proportions',t:'chk',h:'When on, the picture scales with the box as you resize it, without stretching.'},note:{l:'What it does',t:'txt',h:'Optional reminder of the LARA action for this button, e.g. “Projector: power on”. Shown in the setup steps only, never in the panel code.'},min:{l:'Min',t:'num'},max:{l:'Max',t:'num'},val:{l:'Start value',t:'num'},
+  fit:{l:'Fit',t:'sel',o:['contain','cover','fill']},alt:{l:'Alt text',t:'txt'},goto:{l:'Opens page',t:'page'}
+};
+const FIELDS={
+  button:['text','note','size','bold','align','fg','fill','bg','fb','radius','bw','bc','op'],
+  nav:['goto','text','size','bold','align','fg','fill','bg','radius','bw','bc','op'],
+  label:['text','size','bold','align','fg','fill','bg','radius','bw','bc','op'],
+  box:['fill','bg','radius','bw','bc','op'],
+  slider:['note','min','max','val','fg','op'],
+  image:['lock','fit','radius','alt','op']
+};
+function field(k,v){
+  const d=F[k];let inp;
+  if(d.t==='area')inp=`<textarea data-k="${k}" rows="2">${esc(v)}</textarea>`;
+  else if(d.t==='num')inp=`<input type="number" data-k="${k}" value="${esc(v)}">`;
+  else if(d.t==='txt')inp=`<input type="text" data-k="${k}" value="${esc(v)}">`;
+  else if(d.t==='col')inp=`<div class="row"><input type="color" data-k="${k}" value="${esc(v||'#000000')}"><input type="text" data-k="${k}" data-hex value="${esc(v||'')}" maxlength="7" style="font-family:ui-monospace,monospace"></div>`;
+  else if(d.t==='chk')inp=`<input type="checkbox" data-k="${k}"${v?' checked':''}>`;
+  else if(d.t==='sel')inp=`<select data-k="${k}">${d.o.map(o=>`<option${o===v?' selected':''}>${o}</option>`).join('')}</select>`;
+  else if(d.t==='page')inp=`<select data-k="${k}"><option value="">(none)</option>${S.pages.map(p=>`<option value="${esc(p.id)}"${p.id===v?' selected':''}>${esc(p.name)}</option>`).join('')}</select>`;
+  return `<label class="f"><span>${d.l}</span>${inp}</label>${d.h?`<p class="hint" style="margin-top:-2px">${d.h}</p>`:''}`;
+}
+function renderProps(){
+  const P=$('#props');
+  if(pv){P.innerHTML='<h2 style="font-size:17px">Preview mode</h2><p class="hint">Tap buttons to see their feedback colour and the id LARA will receive. Page links switch pages. Press Preview again to keep editing.</p>';return}
+  const e=sel&&findEl(sel);
+  if(!e){
+    const p=page();
+    P.innerHTML=`<h2 style="font-size:17px;margin-bottom:6px">Nothing selected</h2>
+    <p class="hint">Click an element on the canvas to edit it. Every element gets an HTML id. That id is what you pick in LARA rules for “element clicked” triggers and “set CSS style” feedback.</p>
+    <p class="hint">This page: <b>${esc(p.name)}</b>, ${p.els.length} element${p.els.length===1?'':'s'}.</p>`;
+    return;
+  }
+  P.innerHTML=`<h2 style="font-size:17px">${TYPES[e.type]}</h2>
+  <label class="f id"><span>HTML id</span><input type="text" id="pId" value="${esc(e.id)}" spellcheck="false" autocomplete="off"></label>
+  <div class="err" id="idErr"></div>
+  <div class="xy">${['x','y','w','h'].map(k=>`<label>${{x:'X',y:'Y',w:'Width',h:'Height'}[k]}<input type="number" data-k="${k}" value="${e[k]}"></label>`).join('')}</div>
+  ${e.type==='image'?`<div style="margin:8px 0"><div class="drop">${e.img?'Image loaded':'No image yet'}${e.img?`<img src="${esc(e.img)}" alt="" style="display:block;max-width:100%;max-height:90px;margin:6px auto">`:''}<label class="tb filebtn">${e.img?'Replace image':'Choose image'}<input type="file" id="pImgF" accept="image/*" style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden"></label>${e.img?' <button class="tb" data-a="noimg">Remove</button>':''}</div></div>`:''}
+  ${FIELDS[e.type].map(k=>field(k,k==='lock'?e.lock!==false:e[k])).join('')}
+  <details open style="margin-top:12px"><summary style="cursor:pointer;font-size:12.5px;color:var(--mute)">Exported code for this element</summary><pre id="pCode"></pre></details>
+  <div class="acts">
+    <button class="tb" data-a="dup">Duplicate</button>
+    <button class="tb" data-a="front">Bring forward</button>
+    <button class="tb" data-a="back">Send back</button>
+    <button class="tb" data-a="hc">Centre across</button>
+    <button class="tb danger" data-a="del">Delete</button>
+    ${grpOf(e)?`<button class="tb danger" data-a="delgrp" style="flex-basis:100%">Delete whole camera block (${page().els.filter(x=>grpOf(x)===grpOf(e)).length} parts)</button>`:''}
+  </div>`;
+  updCode(e);
+}
+function updateText(e){art.querySelectorAll(`[data-id="${CSS.escape(e.id)}"]`).forEach(n=>{const keep=[...n.querySelectorAll('.h,.tagid')];n.textContent=e.text||'';keep.forEach(x=>n.appendChild(x))})}
+const locked=e=>e&&e.type==='image'&&e.lock!==false&&e.ar>0;
+function updCode(e){const c=$('#pCode');if(c&&e&&sel===e.id)c.textContent=`index.html\n${elHTML(e,'export')}\n\nstyle.css\n#${e.id}{${styleStr(css(e)).replace(/;/g,'; ')}}`}
+function syncXY(e){updCode(e);if(sel!==e.id)return;['x','y','w','h'].forEach(k=>{const i=$(`#props .xy [data-k="${k}"]`);if(i&&document.activeElement!==i)i.value=e[k]})}
+
+$('#props').addEventListener('input',ev=>{
+  const t=ev.target, k=t.dataset.k, e=sel&&findEl(sel);if(!k||!e)return;
+  let v;
+  if(t.type==='checkbox')v=t.checked;
+  else if(t.type==='number'){v=parseFloat(t.value);if(isNaN(v))return}
+  else if(t.dataset.hex!==undefined){if(!/^#[0-9a-fA-F]{6}$/.test(t.value))return;v=t.value.toLowerCase();t.previousElementSibling.value=v}
+  else v=t.value;
+  if(t.type==='color'){const x=t.nextElementSibling;if(x)x.value=v}
+  if(['w','h'].includes(k))v=Math.max(10,v);
+  if(e.type==='image'&&!e.ar){const im=art.querySelector(`img[data-id="${CSS.escape(e.id)}"]`);if(im&&im.naturalWidth)e.ar=im.naturalWidth/im.naturalHeight}
+  if(locked(e)&&k==='w'){e.h=Math.max(10,Math.round(v/e.ar))}
+  if(locked(e)&&k==='h'){e.w=Math.max(10,Math.round(v*e.ar))}
+  e[k]=v;
+  if(k==='text'){updateText(e)}
+  else if(['min','max','val','goto','alt','fit'].includes(k)||t.type==='checkbox'||t.tagName==='SELECT'){renderCanvas()}else updateOne(e);
+  syncXY(e);
+});
+$('#props').addEventListener('change',ev=>{
+  const t=ev.target;
+  if(t.id==='pId'){
+    const v=t.value.trim(), e=findEl(sel), err=$('#idErr');
+    if(v===e.id){err.textContent='';return}
+    if(!idOk(v)){err.textContent='Use letters, numbers, - or _, starting with a letter. No spaces.';return}
+    if(allIds().includes(v)){err.textContent='That id is already used. Ids must be unique across all pages.';return}
+    err.textContent='';
+    S.pages.forEach(p=>p.els.forEach(x=>{if(x.goto===e.id)x.goto=v}));
+    e.id=v;sel=v;save();renderCanvas();renderLayers();return;
+  }
+  if(t.id==='pImgF'){loadImg(t.files[0],d=>{
+    const e=findEl(sel);if(!e)return;
+    const im=new Image();
+    im.onload=()=>{
+      e.img=d;e.ar=im.naturalWidth/im.naturalHeight;
+      if(e.lock!==false){ // fit the box to the picture's shape, keeping the box's size roughly the same
+        const area=e.w*e.h;let w=Math.round(Math.sqrt(area*e.ar)),h=Math.round(w/e.ar);
+        const k=Math.min(1,(S.w-e.x)/w,(S.h-e.y)/h);w=Math.max(10,Math.round(w*k));h=Math.max(10,Math.round(w/e.ar));
+        e.w=w;e.h=h;
+      }
+      save();renderCanvas();renderProps();
+    };
+    im.onerror=()=>{e.img=d;save();renderCanvas();renderProps()};
+    im.src=d;
+  });return}
+  if(t.dataset.k)save();
+});
+$('#props').addEventListener('click',ev=>{
+  if(ev.target.id==='pImg'){$('#pImgF').click();return}
+  const a=ev.target.dataset.a;if(!a)return;act(a);
+});
+function act(a){
+  const els=page().els, i=els.findIndex(x=>x.id===sel);if(i<0)return;const e=els[i];
+  if(a==='del'){removeIds([e.id],e.id);return}
+  if(a==='delgrp'){removeIds(els.filter(x=>grpOf(x)===grpOf(e)).map(x=>x.id),'the camera block');return}
+  if(a==='dup'){const c=JSON.parse(JSON.stringify(e));c.id=newId(e.type);c.x+=20;c.y+=20;els.splice(i+1,0,c);sel=c.id}
+  if(a==='front'&&i<els.length-1){els.splice(i,1);els.splice(i+1,0,e)}
+  if(a==='back'&&i>0){els.splice(i,1);els.splice(i-1,0,e)}
+  if(a==='noimg')e.img=null;
+  if(a==='hc')e.x=Math.round((S.w-e.w)/2);
+  save();renderAll();
+}
+function loadImg(f,cb){
+  if(!f)return;
+  const r=new FileReader();
+  r.onerror=()=>toast('Could not read that file. Try a PNG or JPG.');
+  r.onload=()=>{
+    const d=r.result;
+    if(/^data:image\/(svg|gif)/.test(d)){cb(d);return}
+    const im=new Image();
+    im.onload=()=>{
+      const M=1920,k=Math.min(1,M/Math.max(im.naturalWidth,im.naturalHeight));
+      if(k===1&&f.size<1.5e6){cb(d);return}
+      const c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);
+      c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+      const png=/^data:image\/png/.test(d);
+      cb(png?c.toDataURL('image/png'):c.toDataURL('image/jpeg',.85));
+      if(k<1)toast('Image resized to fit a panel screen.');
+    };
+    im.onerror=()=>toast('That file is not an image this browser can open. Try a PNG or JPG.');
+    im.src=d;
+  };
+  r.readAsDataURL(f);
+}
+
+/* keyboard */
+document.addEventListener('keydown',ev=>{
+  const tg=ev.target.tagName;if(['INPUT','TEXTAREA','SELECT'].includes(tg)||$('#dlg').open)return;
+  const mod=ev.ctrlKey||ev.metaKey;
+  if(mod&&ev.key.toLowerCase()==='z'){ev.preventDefault();(ev.shiftKey?$('#bRedo'):$('#bUndo')).click();return}
+  if(mod&&ev.key.toLowerCase()==='y'){ev.preventDefault();$('#bRedo').click();return}
+  if(pv||!sel)return;
+  const e=findEl(sel);if(!e)return;
+  if(ev.key==='Delete'||ev.key==='Backspace'){ev.preventDefault();act('del');return}
+  if(mod&&ev.key.toLowerCase()==='d'){ev.preventDefault();act('dup');return}
+  const s=ev.shiftKey?10:1, m={ArrowLeft:[-s,0],ArrowRight:[s,0],ArrowUp:[0,-s],ArrowDown:[0,s]}[ev.key];
+  if(m){ev.preventDefault();e.x+=m[0];e.y+=m[1];updateOne(e);syncXY(e);clearTimeout(act.t);act.t=setTimeout(save,400)}
+  if(ev.key==='Escape'){sel=null;renderAll()}
+});
+
+/* ---------- toolbar ---------- */
+function syncSize(){
+  const v=S.w+'x'+S.h, o=[...$('#size').options].some(x=>x.value===v);
+  $('#size').value=o?v:'custom';$('#custom').hidden=o;$('#cw').value=S.w;$('#ch').value=S.h;
+}
+$('#size').onchange=()=>{
+  const v=$('#size').value;
+  if(v==='custom'){$('#custom').hidden=false;return}
+  const [w,h]=v.split('x').map(Number);S.w=w;S.h=h;$('#custom').hidden=true;save();renderCanvas();
+};
+['#cw','#ch'].forEach(s=>$(s).onchange=()=>{const w=+$('#cw').value,h=+$('#ch').value;if(w>=200&&h>=200){S.w=w;S.h=h;save();renderCanvas()}});
+$('#zoom').onchange=fitZoom;
+$('#gridOn').onchange=renderCanvas;$('#gridSz').onchange=renderCanvas;
+$('#bPrev').onclick=()=>{pv=!pv;$('#bPrev').setAttribute('aria-pressed',pv);document.body.classList.toggle('pv',pv);renderAll()};
+function thumb(p){
+  const sc=.25;return `<svg viewBox="0 0 ${1280*sc} ${800*sc}">${p.els.map(e=>e.type==='slider'?`<rect x="${e.x*sc}" y="${(e.y+e.h/2)*sc-1}" width="${e.w*sc}" height="2" fill="${esc(e.fg)}"/>`:e.fill||e.type==='box'?`<rect x="${e.x*sc}" y="${e.y*sc}" width="${e.w*sc}" height="${e.h*sc}" rx="${(e.radius||0)*sc}" fill="${esc(e.fill===false?'transparent':e.bg)}"/>`:'').join('')}</svg>`}
+function openTemplates(){
+  $('#tgrid').innerHTML=TEMPLATES.map((t,i)=>{const d=t.make();return `<button class="tcard" data-t="${i}">${thumb(d.pages[0])}<div><b>${esc(t.n)}</b><small>${esc(t.d)}</small><i>${d.pages.length} pages: ${d.pages.map(p=>esc(p.name)).join(', ')}</i></div></button>`}).join('')+
+  `<button class="tcard" data-t="blank"><svg viewBox="0 0 320 200"></svg><div><b>Blank panel</b><small>An empty page to build from scratch.</small></div></button>`;
+  $('#tdlg').showModal();
+}
+$('#bNew').onclick=openTemplates;
+$('#tClose').onclick=()=>$('#tdlg').close();
+$('#tgrid').addEventListener('click',ev=>{
+  const b=ev.target.closest('[data-t]');if(!b)return;
+  const t=b.dataset.t;
+  S=applyTheme(t==='blank'?blank():TEMPLATES[+t].make(),theme());cur=0;sel=null;ticked.clear();save();renderAll();$('#tdlg').close();
+  toast((t==='blank'?'Started a blank panel':`Loaded “${TEMPLATES[+t].n}”`)+'. Undo brings your old design back.');
+});
+
+/* page & panel settings: shown in props panel */
+$('#bPageSet').onclick=()=>{
+  if(pv)return;sel=null;renderAll();
+  const p=page();
+  $('#props').innerHTML=`<h2 style="font-size:17px">This page</h2>
+  <label class="f"><span>Page name</span><input type="text" data-pk="name" value="${esc(p.name)}"></label>
+  <label class="f id"><span>Page id</span><input type="text" data-pk="id" value="${esc(p.id)}" spellcheck="false"></label>
+  <div class="err" id="pgErr"></div>
+  <label class="f"><span>Background</span><div class="row"><input type="color" data-pk="bg" value="${esc(p.bg)}"></div></label>
+  <div class="drop">${p.img?'Background image set':'No background image'}<br><label class="tb filebtn">Choose image<input type="file" id="pgImgF" accept="image/*" style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden"></label>${p.img?' <button class="tb" id="pgImgX" style="margin-top:6px">Remove</button>':''}</div>
+  <div class="acts"><button class="tb" id="pgUp">Move tab left</button><button class="tb danger" id="pgDel"${S.pages.length<2?' disabled':''}>Delete page</button></div>
+  <h2 style="font-size:17px;margin-top:22px">Colour theme</h2>
+  <p class="hint">Sets every page and button at once. You can still change single items afterwards.</p>
+  <label class="f"><span>Background</span><div class="row"><input type="color" id="thBg" value="${esc(theme().bg)}"></div></label>
+  <label class="f"><span>Buttons</span><div class="row"><input type="color" id="thBtn" value="${esc(theme().btn)}"></div></label>
+  <label class="f"><span>Button text</span><div class="row"><input type="color" id="thFg" value="${esc(theme().fg)}"></div></label>
+  <label class="f"><span>Font</span><select id="thFont">${Object.keys(FONTS).map(k=>`<option value="${k}"${k===(S.font||theme().font)?' selected':''}>${FONTNAMES[k]}</option>`).join('')}</select></label>
+  <div class="acts"><button class="tb pri" id="thApply">Apply to whole panel</button><button class="tb" id="thBR">Black &amp; red preset</button></div>
+  <h2 style="font-size:17px;margin-top:22px">Whole panel</h2>
+  <label class="f"><span>Panel name</span><input type="text" data-sk="name" value="${esc(S.name)}"></label>
+  <label class="f"><span>Font</span><select data-sk="font">${Object.keys(FONTS).map(k=>`<option value="${k}"${k===S.font?' selected':''}>${FONTNAMES[k]}</option>`).join('')}</select></label>
+  <label class="f"><span>Scale to screen</span><input type="checkbox" data-sk="fit"${S.fit?' checked':''}></label>
+  <p class="hint">Scales the exported page to fill whatever screen opens it, keeping proportions.</p>
+  <label class="f" style="grid-template-columns:1fr"><span>Extra code for &lt;head&gt; (optional)</span><textarea data-sk="head" rows="4" placeholder="Paste any script or link tags a built-in LARA template uses">${esc(S.head||'')}</textarea></label>`;
+};
+$('#props').addEventListener('change',ev=>{
+  const t=ev.target, p=page();
+  if(t.dataset.pk){
+    const k=t.dataset.pk;let v=t.value.trim();
+    if(k==='id'){
+      if(v===p.id)return;
+      if(!idOk(v)||allIds().includes(v)){$('#pgErr').textContent=!idOk(v)?'Letters, numbers, - or _, starting with a letter.':'That id is already used.';return}
+      $('#pgErr').textContent='';S.pages.forEach(q=>q.els.forEach(x=>{if(x.goto===p.id)x.goto=v}));
+    }
+    p[k]=v;save();renderTabs();renderCanvas();
+  }
+  if(t.dataset.sk){S[t.dataset.sk]=t.type==='checkbox'?t.checked:t.value;save();renderCanvas()}
+  if(t.id==='pgImgF')loadImg(t.files[0],d=>{p.img=d;save();renderCanvas();$('#bPageSet').click()});
+});
+$('#props').addEventListener('input',ev=>{if(ev.target.dataset.pk==='bg'){page().bg=ev.target.value;renderCanvas()}});
+$('#props').addEventListener('click',ev=>{
+  const id=ev.target.id, p=page();
+  if(id==='thBR'){$('#thBg').value=DEF_THEME.bg;$('#thBtn').value=DEF_THEME.btn;$('#thFg').value=DEF_THEME.fg;$('#thFont').value=DEF_THEME.font}
+  if(id==='thApply'||id==='thBR'){applyTheme(S,{bg:$('#thBg').value,btn:$('#thBtn').value,fg:$('#thFg').value,font:$('#thFont').value});save();renderAll();$('#bPageSet').click();toast('Theme applied to every page. Undo reverts it.')}
+  if(id==='pgImgX'){p.img=null;save();renderCanvas();$('#bPageSet').click()}
+  if(id==='pgUp'&&cur>0){S.pages.splice(cur,1);S.pages.splice(cur-1,0,p);cur--;save();renderAll();$('#bPageSet').click()}
+  if(id==='pgDel'&&S.pages.length>1){
+    if(ev.target.dataset.sure){deletePage(cur)}
+    else{ev.target.dataset.sure='1';ev.target.textContent='Tap again to delete'}
+  }
+});
+
+/* ---------- project files ---------- */
+const browserDl={save:async({filename,data})=>{const b=data instanceof Blob?data:new Blob([data],{type:/\.html$/.test(filename)?'text/html':/\.json$/.test(filename)?'application/json':'text/plain'});const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}};
+let dl=(window.claude&&window.claude.use)?null:browserDl;
+$('#bSave').onclick=async()=>{
+  const name=(S.name||'panel').replace(/[^\w-]+/g,'-')+'.lara-panel.json';
+  if(!dl){toast('Saving files is not available in this view. Your work is kept in this browser.');return}
+  try{await dl.save({filename:name,data:JSON.stringify(S,null,1)});toast('Project saved')}catch(e){if(e.code!=='declined')toast('Could not save: '+(e.message||e.code))}
+};
+$('#bOpen').onclick=()=>$('#fOpen').click();
+$('#fOpen').onchange=ev=>{
+  const f=ev.target.files[0];if(!f)return;
+  f.text().then(t=>{const j=JSON.parse(t);if(!j.pages)throw 0;S=j;cur=0;sel=null;save();renderAll();toast('Project opened')}).catch(()=>toast('That file is not a panel project.'));
+  ev.target.value='';
+};
+
+/* ---------- export ---------- */
+function buildCSS(){
+  let out=`/* ${S.name} — generated by UI Panel Designer */
+html,body{margin:0;height:100%;background:${S.pages[0].bg};overflow:hidden}
+body{font-family:${FONTS[S.font]||FONTS.system};-webkit-tap-highlight-color:transparent}
+#panel{position:absolute;left:0;top:0;width:${S.w}px;height:${S.h}px;transform-origin:0 0}
+.page{position:absolute;inset:0;overflow:hidden;background-size:cover;background-position:center}
+.page[hidden]{display:none}
+.lp-el{position:absolute;box-sizing:border-box;margin:0;padding:0;font:inherit;user-select:none;-webkit-user-select:none}
+.lp-btn,.lp-label{display:flex;align-items:center;padding:0 10px;line-height:1.15;overflow:hidden;white-space:pre-wrap}
+.lp-btn{cursor:pointer;touch-action:manipulation;transition:filter .1s}
+.lp-btn:active{filter:brightness(1.25)}
+.lp-img{display:block}
+.lp-slider{cursor:pointer}
+`;
+  S.pages.forEach(p=>{
+    out+=`\n/* Page: ${p.name.replace(/\*\//g,'')} */\n#${p.id}{background-color:${p.bg}${p.img?`;background-image:url("${imgPath(p.id,p.img)}")`:''}}\n`;
+    p.els.forEach(e=>{out+=`#${e.id}{${styleStr(css(e))}}\n`});
+  });
+  return out;
+}
+function buildHTML(){
+  const pages=S.pages.map((p,i)=>`  <section class="page" id="${esc(p.id)}"${i?' hidden':''}>\n${p.els.map(e=>'    '+elHTML(e,'export')).join('\n')}\n  </section>`).join('\n');
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>${esc(S.name)}</title>
+<link rel="stylesheet" href="style.css">
+${S.head?S.head+'\n':''}</head>
+<body>
+<div id="panel">
+${pages}
+</div>
+<script>
+/* Page switching and screen scaling only. Room control is done by LARA rules. */
+(function(){
+  var W=${S.w},H=${S.h},FIT=${S.fit?'true':'false'};
+  var panel=document.getElementById('panel');
+  function showPage(id){
+    var ps=document.querySelectorAll('#panel > .page');
+    for(var i=0;i<ps.length;i++){ps[i].hidden=(ps[i].id!==id);}
+  }
+  document.addEventListener('click',function(e){
+    var t=e.target.closest ? e.target.closest('[data-goto]') : null;
+    if(t){showPage(t.getAttribute('data-goto'));}
+  });
+  function fit(){
+    if(!FIT){return;}
+    var s=Math.min(window.innerWidth/W,window.innerHeight/H);
+    panel.style.transform='scale('+s+')';
+    panel.style.left=((window.innerWidth-W*s)/2)+'px';
+    panel.style.top=((window.innerHeight-H*s)/2)+'px';
+  }
+  window.addEventListener('resize',fit);fit();
+  window.lpShowPage=showPage;
+})();
+<\/script>
+</body>
+</html>
+`;
+}
+function idRows(){
+  const r=[];
+  S.pages.forEach(p=>{
+    r.push({id:p.id,type:'Page',page:p.name,text:'',prop:'display',on:'block',off:'none',el:null});
+    p.els.forEach(e=>{
+      const t=TYPES[e.type];
+      let prop='',on='',off='';
+      if(e.type==='button'){prop='background-color';on=e.fb;off=e.fill?e.bg:'transparent'}
+      r.push({id:e.id,type:t,page:p.name,text:e.type==='nav'?`opens ${(S.pages.find(q=>q.id===e.goto)||{}).name||'(none)'}`:(e.text||e.alt||'').replace(/\n/g,' '),prop,on,off,el:e});
+    });
+  });
+  return r;
+}
+function idCSV(){
+  const q=s=>`"${String(s).replace(/"/g,'""')}"`;
+  return ['HTML Element ID,type,page,text,what it does,CSS Property name,CSS Property value (active),CSS Property value (normal)'].concat(idRows().map(r=>[r.id,r.type,r.page,r.text,r.el&&r.el.note||'',r.prop,r.on,r.off].map(q).join(','))).join('\r\n');
+}
+/* step-by-step LARA guide: a separate document, never part of index.html */
+function guideBody(){
+  const rows=idRows().filter(r=>r.el&&(r.el.type==='button'||r.el.type==='slider'));
+  const navs=idRows().filter(r=>r.el&&r.el.type==='nav');
+  const imgs=[];S.pages.forEach(p=>{if(p.img)imgs.push(imgPath(p.id,p.img));p.els.forEach(e=>{if(e.type==='image'&&e.img)imgs.push(imgPath(e.id,e.img))})});
+  const c=v=>`<code>${esc(v)}</code>`;
+  return `<h2>1. Put the panel files on the unit</h2>
+<ol>
+<li>Open LARA in a browser, go to <b>Browse Modules</b> and open your <b>User Panel</b> module (add one from the module list first if you don't have one). Click the edit icon.</li>
+<li>Open the <b>Content</b> section. Before you change anything, open ${c('index.html')} and look at the template's own ${c('<head>')}. If it loads any LARA script or stylesheet, copy those lines into <b>Extra code for &lt;head&gt;</b> in the designer and export again, so the panel keeps its link to LARA.</li>
+<li>Open ${c('index.html')}, replace all of its text with the exported ${c('index.html')}, and click the <b>Save file</b> icon. Do the same for ${c('style.css')}.</li>
+${imgs.length?`<li>Select the ${c('img')} folder and use the <b>Upload file</b> icon to upload: ${imgs.map(i=>c(i.replace('img/',''))).join(', ')}.</li>`:''}
+</ol>
+<h2>2. Link each button in the module's Rules</h2>
+<p>Still in the module editor, open <b>Rules</b>. Make one rule for each button below:</p>
+<ol>
+<li>Click <b>Add new Rule</b> and give it the name shown.</li>
+<li><b>Trigger:</b> choose the event <b>HTML element clicked</b> and pick the HTML element id shown.</li>
+<li><b>Action:</b> click <b>Add Rule Action step</b> and choose what the button should control, usually an <b>Invoke Method</b> on the device's module (for example the display or camera).</li>
+<li><b>Feedback (optional):</b> add another action step <b>Set HTML Element CSS Style</b> and fill in <b>HTML Element ID</b>, <b>CSS Property name</b> and <b>CSS Property value</b> as shown. To turn other buttons in the same group back to normal, add one more step per button with its normal value.</li>
+</ol>
+${rows.length?rows.map(r=>`<div class="card"><h3>${c(r.id)} <span>${esc(r.text||r.type)} · ${esc(r.page)} page</span></h3>
+<table><tr><th>Rule name</th><td>${esc(r.id)} clicked</td></tr>
+<tr><th>Trigger</th><td>HTML element clicked → ${c(r.id)}</td></tr>
+<tr><th>Action</th><td>${r.el.note?esc(r.el.note):'Your device command (Invoke Method on the device module)'}</td></tr>
+${r.prop?`<tr><th>Feedback</th><td>Set HTML Element CSS Style → HTML Element ID ${c(r.id)}, CSS Property name ${c(r.prop)}, CSS Property value ${c(r.on)} <span class="m">(normal: ${esc(r.off)})</span></td></tr>`:''}
+${r.el.type==='slider'?`<tr><th>Check</th><td>Find out on the unit whether the slider's value reaches LARA, or only that it was tapped. If only the tap arrives, use + and − buttons instead.</td></tr>`:''}
+</table></div>`).join(''):'<p>There are no buttons yet.</p>'}
+${rows.some(r=>/^ptz\d*-/.test(r.id))?`<p class="m"><b>PTZ camera:</b> LARA sees a tap, not a press-and-hold, so the arrow and zoom buttons start a move and the Stop button ends it. If your camera's module offers step moves, use those for the arrows instead and you won't need Stop.</p>`:''}
+${navs.length?`<p class="m">Page link buttons (${navs.map(r=>c(r.id)).join(', ')}) switch pages inside the panel and need no rule.</p>`:''}
+<h2>3. Save and open the panel</h2>
+<ol><li>Click <b>Save</b> and accept the restart of the LARA service.</li>
+<li>On the <b>Status Board</b>, use the panel's link or QR code to open it on the touch screen.</li></ol>`;
+}
+function guideDoc(){
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(S.name)}: LARA setup steps</title>
+<style>body{font:15px/1.55 system-ui,Arial,sans-serif;max-width:860px;margin:24px auto;padding:0 16px;color:#0b1020}h1{font-size:26px}h2{font-size:19px;margin-top:28px;color:#1240e0}h3{font-size:15px;margin:0 0 6px}h3 span{font-weight:400;color:#4b5570}.card{border:1px solid #d5dcf2;border-radius:8px;padding:10px 12px;margin:10px 0;break-inside:avoid}table{border-collapse:collapse;width:100%}th{text-align:left;width:110px;color:#4b5570;font-weight:600;vertical-align:top;padding:3px 0}td{padding:3px 0}code{font:13px ui-monospace,Menlo,monospace;background:#eef2ff;padding:1px 4px;border-radius:3px}.m{color:#4b5570}</style></head>
+<body><h1>${esc(S.name)}: LARA setup steps</h1><p class="m">Generated by UI Panel Designer. This file is only for you to read: do not upload it to LARA.</p>${guideBody()}</body></html>`;
+}
+let mv='guide';
+function renderExport(){
+  document.querySelectorAll('#mtabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===mv));
+  const V=$('#mview');
+  if(mv==='html')V.innerHTML=`<pre>${esc(buildHTML())}</pre>`;
+  if(mv==='css')V.innerHTML=`<pre>${esc(buildCSS())}</pre>`;
+  if(mv==='guide')V.innerHTML=`<div class="guide">${guideBody()}</div>`;
+  if(mv==='ids'){
+    const rows=idRows();
+    V.innerHTML=`<p class="hint">The columns match the fields in LARA's “Set HTML Element CSS Style” action.</p>
+    <table class="stack"><thead><tr><th>HTML Element ID</th><th>Type</th><th>Page</th><th>Text</th><th>CSS Property name</th><th>Active value</th><th>Normal value</th></tr></thead><tbody>
+    ${rows.map(r=>`<tr><td><code>${esc(r.id)}</code></td><td>${esc(r.type)}</td><td>${esc(r.page)}</td><td>${esc(r.text)}</td><td>${esc(r.prop)}</td><td>${esc(r.on)}</td><td>${esc(r.off)}</td></tr>`).join('')}
+    </tbody></table>`;
+  }
+  if(mv==='files'){
+    const imgs=[];S.pages.forEach(p=>{if(p.img)imgs.push(imgPath(p.id,p.img));p.els.forEach(e=>{if(e.type==='image'&&e.img)imgs.push(imgPath(e.id,e.img))})});
+    V.innerHTML=`<pre>upload-to-LARA/
+  index.html
+  style.css
+${imgs.map(i=>'  '+i).join('\n')}${imgs.length?'\n':''}LARA-setup-steps.html   (for you to read, do not upload)
+element-ids.csv         (for you, do not upload)</pre>
+    <p class="hint">The setup steps and id list are kept outside the panel's files, so nothing extra goes into the code that runs on the unit.</p>
+    <div class="note">
+      <p><b>How to use it.</b> Follow the LARA setup steps tab. Only the files in upload-to-LARA go onto the unit.</p>
+      <p><b>Assumption to check.</b> This layout follows what is known of LARA user panels: a content folder with index.html, style.css and img/, with taps reported by element id. Before relying on it, export one of LARA's built-in panel templates from your unit and compare. If its index.html loads a LARA script or stylesheet in the &lt;head&gt;, paste those lines into “Extra code for &lt;head&gt;” under Page &amp; panel settings and export again.</p>
+      <p><b>Also check.</b> Whether LARA reports a slider's value or only that it was tapped, and whether LARA's own script needs a particular container. The ids here avoid LARA's reserved script names.</p>
+    </div>`;
+  }
+}
+$('#mtabs').addEventListener('click',ev=>{const b=ev.target.closest('button');if(b){mv=b.dataset.v;renderExport()}});
+$('#bExport').onclick=()=>{
+  const bad=[];S.pages.forEach(p=>p.els.forEach(e=>{if(e.type==='image'&&!e.img)bad.push(e.id)}));
+  $('#zipHint').textContent=(bad.length?`Image elements with no picture yet: ${bad.join(', ')}. `:'')+(dl&&window.JSZip?'The ZIP holds an upload-to-LARA folder (index.html, style.css, img/) plus the setup steps and id list beside it.':'Downloading is not available in this view: use the Copy buttons instead.');
+  $('#bZip').disabled=!(dl&&window.JSZip);
+  renderExport();$('#dlg').showModal();
+};
+$('#dClose').onclick=()=>$('#dlg').close();
+$('#bAbout').onclick=()=>$('#adlg').showModal();$('#aClose').onclick=()=>$('#adlg').close();
+async function copy(t,m){try{await navigator.clipboard.writeText(t);toast(m)}catch(e){toast('Copy was blocked. Select the text in the box and copy it.')}}
+$('#bCopyHtml').onclick=()=>copy(buildHTML(),'index.html copied');
+$('#bCopyCss').onclick=()=>copy(buildCSS(),'style.css copied');
+$('#bGuide').onclick=async()=>{
+  if(!dl){const d=document.createElement('div');d.innerHTML=guideBody();copy(d.innerText,'Setup steps copied');return}
+  try{await dl.save({filename:(S.name||'panel').replace(/[^\w-]+/g,'-')+'-LARA-setup-steps.html',data:guideDoc()});toast('Setup steps saved')}catch(e){if(e&&e.code!=='declined')toast('Could not save: '+(e.message||e.code))}
+};
+$('#bCopyIds').onclick=()=>copy(idCSV(),'Id list copied as CSV');
+$('#bZip').onclick=async()=>{
+  if(!dl||!window.JSZip)return;
+  const z=new JSZip();
+  const U='upload-to-LARA/';
+  z.file(U+'index.html',buildHTML());z.file(U+'style.css',buildCSS());z.file('element-ids.csv',idCSV());z.file('LARA-setup-steps.html',guideDoc());
+  const add=(id,d)=>{if(!d)return;const b64=d.split(',')[1]||'';z.file(U+imgPath(id,d),b64,{base64:!/;base64/.test(d)?false:true})};
+  S.pages.forEach(p=>{add(p.id,p.img);p.els.forEach(e=>{if(e.type==='image')add(e.id,e.img)})});
+  try{
+    const blob=await z.generateAsync({type:'blob'});
+    await dl.save({filename:(S.name||'panel').replace(/[^\w-]+/g,'-')+'-lara-panel.zip',data:blob});
+    toast('ZIP saved');
+  }catch(e){if(e&&e.code!=='declined')toast('Could not save the ZIP: '+(e.message||e.code||e))}
+};
+
+function renderAll(){renderTabs();syncSize();renderCanvas();renderLayers();renderProps();ub()}
+renderAll();
+if(themedNow){save();toast('Black background, red buttons and Times New Roman applied. Undo reverts it.')}
+window.addEventListener('beforeunload',()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}});
+
+if(window.claude&&window.claude.use){
+  window.claude.use('downloads').then(d=>{dl=d}).catch(()=>{dl=browserDl});
+}
+}
+</script>
+</body>
+</html>
