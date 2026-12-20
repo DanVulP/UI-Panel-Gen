@@ -3,6 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<script>/* Content Security Policy for the GitHub Pages site: scripts only from this page and jsDelivr, no outside connections,
+   plugins, forms or base changes. Inside Claude the viewer applies its own policy, so this is only added on github.io. */
+if(/\.github\.io$/.test(location.hostname)){const m=document.createElement('meta');m.httpEquiv='Content-Security-Policy';m.content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'";document.head.appendChild(m)}</script>
 <title>LARA panel designer</title>
 <meta name="author" content="Daniel Kong">
 <link rel="manifest" href="manifest.webmanifest">
@@ -1039,6 +1042,8 @@ $('#fOpen').onchange=ev=>{
     const m=[r.how];
     if(r.missing)m.push(`${r.missing} picture${r.missing>1?'s were':' was'} not found: add ${r.missing>1?'them':'it'} again in settings`);
     if(S.head.trim())m.push('it adds its own code to the panel\'s <head>, so check it in Page & panel settings before you export');
+    const svg=S.pages.reduce((n,p)=>n+(/^data:image\/svg/.test(p.img||'')?1:0)+p.els.filter(e=>e.type==='image'&&/^data:image\/svg/.test(e.img||'')).length,0);
+    if(svg)m.push(`it has ${svg} SVG picture${svg>1?'s':''}, which can carry hidden code: keep ${svg>1?'them':'it'} only if you trust where this file came from, or replace ${svg>1?'them':'it'} with PNG or JPG`);
     toast(m.join('. ')+'.');
   }).catch(e=>toast(e&&e.lp?e.lp:'That file is not a panel project or an exported panel.'));
 };
@@ -1050,6 +1055,7 @@ $('#fOpen').onchange=ev=>{
 const IMGREF=/^img\/[A-Za-z][A-Za-z0-9_-]*\.(png|jpe?g|gif|webp|svg)$/i;
 const MIME={png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',webp:'image/webp',svg:'image/svg+xml'};
 const oops=m=>{const e=new Error(m);e.lp=m;return e};
+const ZIP_MAX_FILES=500,ZIP_MAX_ENTRY=20e6,ZIP_MAX_TOTAL=100e6,CSS_MAX=1e6;
 function projectData(){
   const c=JSON.parse(JSON.stringify(S));
   c.pages.forEach(p=>{if(p.img)p.img=imgPath(p.id,p.img);p.els.forEach(e=>{if(e.type==='image'&&e.img)e.img=imgPath(e.id,e.img)})});
@@ -1070,12 +1076,29 @@ async function openFiles(fs){
     if(!window.JSZip)throw oops('Opening ZIP files is not available here. Unzip it and open index.html with style.css and the img pictures instead.');
     const z=await JSZip.loadAsync(zip);
     const names=Object.keys(z.files).filter(n=>!z.files[n].dir);
+    if(names.length>ZIP_MAX_FILES)throw oops(`That ZIP holds too many files to open (${ZIP_MAX_FILES} at most).`);
     const idx=names.includes('upload-to-LARA/index.html')?'upload-to-LARA/index.html':names.filter(n=>/(^|\/)index\.html?$/i.test(n)).sort((a,b)=>a.length-b.length)[0];
     if(!idx)throw oops('That ZIP has no index.html in it.');
     const dir=idx.slice(0,idx.lastIndexOf('/')+1),has=n=>names.includes(n);
-    htmlT=await z.file(idx).async('string');
-    if(has(dir+'style.css'))cssT=await z.file(dir+'style.css').async('string');
-    getImg=async p=>has(dir+p)?dataUrl(p,await z.file(dir+p).async('base64')):null;
+    /* Unzip one entry with hard limits, so a small ZIP that unpacks to gigabytes (a zip bomb) is refused instead of crashing the tab.
+       The size the ZIP declares is checked first; the bytes are then counted while unzipping, in case the ZIP lies about its size. */
+    let total=0;
+    const unzip=n=>new Promise((ok,no)=>{
+      const f=z.file(n),said=f&&f._data&&f._data.uncompressedSize;
+      const big=()=>oops(`${n.split('/').pop()} in that ZIP is too big to open once unzipped (${ZIP_MAX_ENTRY/1e6} MB per file and ${ZIP_MAX_TOTAL/1e6} MB in all at most).`);
+      if(!f)return ok(new Uint8Array(0));
+      if(typeof said==='number'&&(said>ZIP_MAX_ENTRY||total+said>ZIP_MAX_TOTAL))return no(big());
+      const parts=[];let got=0,done=false;
+      const s=f.internalStream('uint8array');
+      s.on('data',c=>{if(done)return;got+=c.length;total+=c.length;if(got>ZIP_MAX_ENTRY||total>ZIP_MAX_TOTAL){done=true;s.pause();parts.length=0;no(big());return}parts.push(c)})
+       .on('error',e=>{if(!done){done=true;no(e)}})
+       .on('end',()=>{if(done)return;done=true;const u=new Uint8Array(got);let o=0;for(const c of parts){u.set(c,o);o+=c.length}ok(u)})
+       .resume();
+    });
+    const text=async n=>new TextDecoder().decode(await unzip(n));
+    htmlT=await text(idx);
+    if(has(dir+'style.css'))cssT=await text(dir+'style.css');
+    getImg=async p=>has(dir+p)?dataUrl(p,b64(await unzip(dir+p))):null;
   }else{
     htmlT=await html.text();
     const c=fs.find(f=>/\.css$/i.test(f.name));if(c)cssT=await c.text();
@@ -1085,7 +1108,10 @@ async function openFiles(fs){
   const data=doc.getElementById('lp-project');
   let raw,how;
   if(data){raw=JSON.parse(data.textContent);how='Exported panel reopened'}
-  else{raw=fromMarkup(doc,cssT);how='Exported panel rebuilt from its HTML and CSS: check it before you export again'}
+  else{
+    /* Real exports have a style.css of a few KB. Reading a huge one gets very slow, so it is refused. */
+    if(cssT.length>CSS_MAX)throw oops(`That style.css is too big to read (${CSS_MAX/1e6} MB at most).`);
+    raw=fromMarkup(doc,cssT);how='Exported panel rebuilt from its HTML and CSS: check it before you export again'}
   if(!raw)throw oops('That index.html was not made by UI Panel Designer, so it cannot be reopened here.');
   let missing=0;
   const fill=async o=>{if(typeof o.img!=='string'||!IMGREF.test(o.img))return;o.img=await getImg(o.img);if(!o.img)missing++};
@@ -1212,7 +1238,8 @@ function idRows(){
   return r;
 }
 function idCSV(){
-  const q=s=>`"${String(s).replace(/"/g,'""')}"`;
+  /* A cell starting with = + - @ (or a tab or return) would run as a formula in Excel or Sheets, so it gets a leading apostrophe. */
+  const q=s=>{s=String(s);if(/^[=+\-@\t\r]/.test(s))s="'"+s;return `"${s.replace(/"/g,'""')}"`};
   return ['HTML Element ID,type,page,text,what it does,CSS Property name,CSS Property value (active),CSS Property value (normal)'].concat(idRows().map(r=>[r.id,r.type,r.page,r.text,r.el&&r.el.note||'',r.prop,r.on,r.off].map(q).join(','))).join('\r\n');
 }
 /* step-by-step LARA guide: a separate document, never part of index.html */
