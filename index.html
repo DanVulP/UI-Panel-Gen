@@ -690,6 +690,7 @@ art.addEventListener('click',ev=>{
   const e=findEl(n.dataset.id);if(!e)return;
   if(e.type==='nav'&&e.goto){const i=S.pages.findIndex(p=>p.id===e.goto);if(i>=0){cur=i;renderAll();return}}
   if((e.type==='button')&&e.fb){n.style.backgroundColor=e.fb;setTimeout(()=>{n.style.backgroundColor=e.fill?e.bg:'transparent'},350)}
+  if(e.type==='box'&&e.fb){const o=n.dataset.on!=='1';n.dataset.on=o?'1':'';n.style.backgroundColor=o?e.fb:(e.fill?e.bg:'transparent');toast(`Box “${e.id}” ${o?'changed to '+e.fb:'back to normal'} (LARA does this with Set HTML Element CSS Style)`);return}
   toast(`LARA gets: “${e.id}” clicked`);
 });
 
@@ -793,16 +794,18 @@ const F={
   op:{l:'Opacity %',t:'num'},lock:{l:'Keep proportions',t:'chk',h:'When on, the picture scales with the box as you resize it, without stretching.'},note:{l:'What it does',t:'txt',h:'Optional reminder of the LARA action for this button, e.g. “Projector: power on”. Shown in the setup steps only, never in the panel code.'},min:{l:'Min',t:'num'},max:{l:'Max',t:'num'},val:{l:'Start value',t:'num'},
   fit:{l:'Fit',t:'sel',o:['contain','cover','fill']},alt:{l:'Alt text',t:'txt'},goto:{l:'Opens page',t:'page'}
 };
+/* labels that differ by element type */
+const FX={'box.fb':{l:'Change-to colour',t:'col',h:'Optional. The colour LARA can switch this box to, for example to show a room is in use or a source is live. Tap it in Preview or Run panel to try it. Clear the code box for no colour change.'}};
 const FIELDS={
   button:['text','note','size','bold','align','fg','fill','bg','fb','radius','bw','bc','op'],
   nav:['goto','text','size','bold','align','fg','fill','bg','radius','bw','bc','op'],
   label:['text','size','bold','align','fg','fill','bg','radius','bw','bc','op'],
-  box:['fill','bg','radius','bw','bc','op'],
+  box:['fill','bg','fb','radius','bw','bc','op'],
   slider:['note','min','max','val','fg','op'],
   image:['lock','fit','radius','alt','op']
 };
-function field(k,v){
-  const d=F[k];let inp;
+function field(k,v,ty){
+  const d=(ty&&FX[ty+'.'+k])||F[k];let inp;
   if(d.t==='area')inp=`<textarea data-k="${k}" rows="2">${esc(v)}</textarea>`;
   else if(d.t==='num')inp=`<input type="number" data-k="${k}" value="${esc(v)}">`;
   else if(d.t==='txt')inp=`<input type="text" data-k="${k}" value="${esc(v)}">`;
@@ -814,7 +817,7 @@ function field(k,v){
 }
 function renderProps(){
   const P=$('#props');
-  if(pv){P.innerHTML='<h2 style="font-size:17px">Preview mode</h2><p class="hint">Tap buttons to see their feedback colour and the id LARA will receive. Page links switch pages. Press Preview again to keep editing.</p>';return}
+  if(pv){P.innerHTML='<h2 style="font-size:17px">Preview mode</h2><p class="hint">Tap buttons to see their feedback colour and the id LARA will receive. Tap a box that has a change-to colour to switch it. Page links switch pages. Press Preview again to keep editing.</p>';return}
   const e=sel&&findEl(sel);
   if(!e){
     const p=page();
@@ -828,7 +831,7 @@ function renderProps(){
   <div class="err" id="idErr"></div>
   <div class="xy">${['x','y','w','h'].map(k=>`<label>${{x:'X',y:'Y',w:'Width',h:'Height'}[k]}<input type="number" data-k="${k}" value="${esc(e[k])}"></label>`).join('')}</div>
   ${e.type==='image'?`<div style="margin:8px 0"><div class="drop">${e.img?'Image loaded':'No image yet'}${e.img?`<img src="${esc(e.img)}" alt="" style="display:block;max-width:100%;max-height:90px;margin:6px auto">`:''}<label class="tb filebtn">${e.img?'Replace image':'Choose image'}<input type="file" id="pImgF" accept="image/*" style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden"></label>${e.img?' <button class="tb" data-a="noimg">Remove</button>':''}</div></div>`:''}
-  ${FIELDS[e.type].map(k=>field(k,k==='lock'?e.lock!==false:e[k])).join('')}
+  ${FIELDS[e.type].map(k=>field(k,k==='lock'?e.lock!==false:e[k],e.type)).join('')}
   <details open style="margin-top:12px"><summary style="cursor:pointer;font-size:12.5px;color:var(--mute)">Exported code for this element</summary><pre id="pCode"></pre></details>
   <div class="acts">
     <button class="tb" data-a="dup">Duplicate</button>
@@ -850,6 +853,7 @@ $('#props').addEventListener('input',ev=>{
   let v;
   if(t.type==='checkbox')v=t.checked;
   else if(t.type==='number'){v=parseFloat(t.value);if(isNaN(v))return}
+  else if(t.dataset.hex!==undefined&&k==='fb'&&e.type==='box'&&t.value.trim()===''){delete e.fb;updateOne(e);syncXY(e);return}
   else if(t.dataset.hex!==undefined){if(!/^#[0-9a-fA-F]{6}$/.test(t.value))return;v=t.value.toLowerCase();t.previousElementSibling.value=v}
   else v=t.value;
   if(t.type==='color'){const x=t.nextElementSibling;if(x)x.value=v}
@@ -1231,7 +1235,7 @@ function idRows(){
     p.els.forEach(e=>{
       const t=TYPES[e.type];
       let prop='',on='',off='';
-      if(e.type==='button'){prop='background-color';on=e.fb;off=e.fill?e.bg:'transparent'}
+      if(e.type==='button'||(e.type==='box'&&e.fb)){prop='background-color';on=e.fb;off=e.fill?e.bg:'transparent'}
       r.push({id:e.id,type:t,page:p.name,text:e.type==='nav'?`opens ${(S.pages.find(q=>q.id===e.goto)||{}).name||'(none)'}`:(e.text||e.alt||'').replace(/\n/g,' '),prop,on,off,el:e});
     });
   });
@@ -1246,6 +1250,7 @@ function idCSV(){
 function guideBody(){
   const rows=idRows().filter(r=>r.el&&(r.el.type==='button'||r.el.type==='slider'));
   const navs=idRows().filter(r=>r.el&&r.el.type==='nav');
+  const boxes=idRows().filter(r=>r.el&&r.el.type==='box'&&r.prop);
   const imgs=[];S.pages.forEach(p=>{if(p.img)imgs.push(imgPath(p.id,p.img));p.els.forEach(e=>{if(e.type==='image'&&e.img)imgs.push(imgPath(e.id,e.img))})});
   const c=v=>`<code>${esc(v)}</code>`;
   return `<h2>1. Put the panel files on the unit</h2>
@@ -1272,6 +1277,11 @@ ${r.el.type==='slider'?`<tr><th>Check</th><td>Find out on the unit whether the s
 </table></div>`).join(''):'<p>There are no buttons yet.</p>'}
 ${rows.some(r=>/^ptz\d*-/.test(r.id))?`<p class="m"><b>PTZ camera:</b> LARA sees a tap, not a press-and-hold, so the arrow and zoom buttons start a move and the Stop button ends it. If your camera's module offers step moves, use those for the arrows instead and you won't need Stop.</p>`:''}
 ${navs.length?`<p class="m">Page link buttons (${navs.map(r=>c(r.id)).join(', ')}) switch pages inside the panel and need no rule.</p>`:''}
+${boxes.length?`<h2>Boxes that change colour</h2>
+<p>These boxes have a change-to colour. Add a <b>Set HTML Element CSS Style</b> action step to the rule that should change the box (a button's rule, or a rule triggered by a device, schedule or sensor), and another step in the rule that should set it back.</p>
+${boxes.map(r=>`<div class="card"><h3>${c(r.id)} <span>Box · ${esc(r.page)} page</span></h3>
+<table><tr><th>Change colour</th><td>Set HTML Element CSS Style → HTML Element ID ${c(r.id)}, CSS Property name ${c(r.prop)}, CSS Property value ${c(r.on)}</td></tr>
+<tr><th>Back to normal</th><td>Same action with CSS Property value ${c(r.off)}</td></tr></table></div>`).join('')}`:''}
 <h2>3. Save and open the panel</h2>
 <ol><li>Click <b>Save</b> and accept the restart of the LARA service.</li>
 <li>On the <b>Status Board</b>, use the panel's link or QR code to open it on the touch screen.</li></ol>`;
@@ -1323,7 +1333,7 @@ function runDoc(){
   const imgs={};
   S.pages.forEach(p=>{if(p.img)imgs[imgPath(p.id,p.img)]=p.img;p.els.forEach(e=>{if(e.type==='image'&&e.img)imgs[imgPath(e.id,e.img)]=e.img})});
   const swap=t=>{for(const k in imgs)t=t.split(k).join(imgs[k]);return t};
-  const fb={};S.pages.forEach(p=>p.els.forEach(e=>{if(e.type==='button')fb[e.id]=[e.fb||'#ffffff',e.fill?e.bg:'transparent']}));
+  const fb={};S.pages.forEach(p=>p.els.forEach(e=>{if(e.type==='button'||(e.type==='box'&&e.fb))fb[e.id]=[e.fb||'#ffffff',e.fill?e.bg:'transparent']}));
   let h=buildHTML();
   h=h.replace('<link rel="stylesheet" href="style.css">',()=>'<style>'+swap(buildCSS()).replace(/<\/style/gi,'<\\/style')+'</style>');
   h=h.replace(/src="(img\/[^"]+)"/g,(m,k)=>imgs[k]?`src="${esc(imgs[k])}"`:m);
