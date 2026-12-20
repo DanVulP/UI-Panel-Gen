@@ -231,10 +231,10 @@ th{color:var(--yel)}
   <button class="hb" id="bPrev" aria-pressed="false">Preview</button>
   <button class="hb" id="bRun" title="See the exported panel run full screen, as it will look on the unit">Run panel</button>
   <button class="hb" id="bNew">Templates</button>
-  <button class="hb" id="bOpen">Open project</button>
+  <button class="hb" id="bOpen" title="Open a saved project (.json), or reopen an exported panel: its ZIP, or its index.html with style.css and images">Open project</button>
   <button class="hb" id="bSave">Save project</button>
   <button class="hb pri" id="bExport">Export for LARA</button>
-  <input type="file" id="fOpen" accept=".json,application/json" hidden>
+  <input type="file" id="fOpen" accept=".json,.zip,.html,.htm,.css,.png,.jpg,.jpeg,.gif,.webp,.svg,application/json,application/zip,text/html,text/css,image/*" multiple hidden>
 </header>
 
 <main>
@@ -340,7 +340,7 @@ th{color:var(--yel)}
   <div id="runLegal">Preview only: buttons don't control anything here. On the unit, LARA rules do the room control. © 2026 Daniel Kong.</div>
 </div>
 <footer id="legal"><span>© 2026 Daniel Kong. All rights reserved.</span><span>For authorised configuration of your own AV systems only. Not intended to be misused for any purpose.</span><button id="bAbout">About, terms &amp; acceptable use</button></footer>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" integrity="sha512-XMVd28F1oH/O71fzwBnV7HucLxVwtxf26XV8P4wPk26EDxuGZ91N8bsOttmnomcCD3CS5ZMRL50H0GgOHvegtg==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.2/dist/jszip.min.js" integrity="sha384-DdGlNq+wVXAn83gXqwyeFHB7iyXy6L0rLrNzgDmhKWPjiJLg9vj6qosYmZmkMfQ+" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -1033,10 +1033,105 @@ $('#bSave').onclick=async()=>{
 };
 $('#bOpen').onclick=()=>$('#fOpen').click();
 $('#fOpen').onchange=ev=>{
-  const f=ev.target.files[0];if(!f)return;
-  f.text().then(t=>{const j=cleanProject(JSON.parse(t));if(!j)throw 0;S=j;cur=0;sel=null;ticked.clear();save();renderAll();toast(S.head.trim()?'Project opened. It adds its own code to the panel\'s <head>: check it in Page & panel settings before you export.':'Project opened')}).catch(()=>toast('That file is not a panel project.'));
-  ev.target.value='';
+  const fs=[...ev.target.files];ev.target.value='';
+  if(fs.length)openFiles(fs).then(r=>{
+    S=r.j;cur=0;sel=null;ticked.clear();save();renderAll();
+    const m=[r.how];
+    if(r.missing)m.push(`${r.missing} picture${r.missing>1?'s were':' was'} not found: add ${r.missing>1?'them':'it'} again in settings`);
+    if(S.head.trim())m.push('it adds its own code to the panel\'s <head>, so check it in Page & panel settings before you export');
+    toast(m.join('. ')+'.');
+  }).catch(e=>toast(e&&e.lp?e.lp:'That file is not a panel project or an exported panel.'));
 };
+
+/* ---------- reopen an exported panel ----------
+   Exports carry the project as inert JSON (#lp-project). Panels exported before that are rebuilt from their
+   index.html and style.css. Files are only read in memory: ZIP entry names are matched exactly against the
+   names this designer writes and are never used as paths. Everything ends in cleanProject(). */
+const IMGREF=/^img\/[A-Za-z][A-Za-z0-9_-]*\.(png|jpe?g|gif|webp|svg)$/i;
+const MIME={png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',webp:'image/webp',svg:'image/svg+xml'};
+const oops=m=>{const e=new Error(m);e.lp=m;return e};
+function projectData(){
+  const c=JSON.parse(JSON.stringify(S));
+  c.pages.forEach(p=>{if(p.img)p.img=imgPath(p.id,p.img);p.els.forEach(e=>{if(e.type==='image'&&e.img)e.img=imgPath(e.id,e.img)})});
+  return JSON.stringify(c).replace(/</g,'\\u003c').replace(/\u2028/g,'\\u2028').replace(/\u2029/g,'\\u2029');
+}
+function b64(buf){const u=new Uint8Array(buf);let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s)}
+const dataUrl=(name,b)=>{const x=name.split('.').pop().toLowerCase();return MIME[x]?`data:${MIME[x]};base64,${b}`:null};
+async function openFiles(fs){
+  if(fs.reduce((a,f)=>a+f.size,0)>80e6)throw oops('Those files are too big to open (80 MB at most).');
+  const zip=fs.find(f=>/\.zip$/i.test(f.name)),html=fs.find(f=>/\.html?$/i.test(f.name)),json=fs.find(f=>/\.json$/i.test(f.name));
+  if(!zip&&!html){
+    if(!json)throw oops('Choose a project .json, an exported ZIP, or an exported index.html.');
+    const j=cleanProject(JSON.parse(await json.text()));if(!j)throw 0;
+    return {j,how:'Project opened',missing:0};
+  }
+  let htmlT,cssT='',getImg;
+  if(zip){
+    if(!window.JSZip)throw oops('Opening ZIP files is not available here. Unzip it and open index.html with style.css and the img pictures instead.');
+    const z=await JSZip.loadAsync(zip);
+    const names=Object.keys(z.files).filter(n=>!z.files[n].dir);
+    const idx=names.includes('upload-to-LARA/index.html')?'upload-to-LARA/index.html':names.filter(n=>/(^|\/)index\.html?$/i.test(n)).sort((a,b)=>a.length-b.length)[0];
+    if(!idx)throw oops('That ZIP has no index.html in it.');
+    const dir=idx.slice(0,idx.lastIndexOf('/')+1),has=n=>names.includes(n);
+    htmlT=await z.file(idx).async('string');
+    if(has(dir+'style.css'))cssT=await z.file(dir+'style.css').async('string');
+    getImg=async p=>has(dir+p)?dataUrl(p,await z.file(dir+p).async('base64')):null;
+  }else{
+    htmlT=await html.text();
+    const c=fs.find(f=>/\.css$/i.test(f.name));if(c)cssT=await c.text();
+    getImg=async p=>{const n=p.split('/').pop(),f=fs.find(f=>f.name===n);return f?dataUrl(n,b64(await f.arrayBuffer())):null};
+  }
+  const doc=new DOMParser().parseFromString(htmlT,'text/html');
+  const data=doc.getElementById('lp-project');
+  let raw,how;
+  if(data){raw=JSON.parse(data.textContent);how='Exported panel reopened'}
+  else{raw=fromMarkup(doc,cssT);how='Exported panel rebuilt from its HTML and CSS: check it before you export again'}
+  if(!raw)throw oops('That index.html was not made by UI Panel Designer, so it cannot be reopened here.');
+  let missing=0;
+  const fill=async o=>{if(typeof o.img!=='string'||!IMGREF.test(o.img))return;o.img=await getImg(o.img);if(!o.img)missing++};
+  if(Array.isArray(raw.pages))for(const p of raw.pages){if(!p||typeof p!=='object')continue;await fill(p);if(Array.isArray(p.els))for(const e of p.els)if(e&&typeof e==='object'&&e.type==='image')await fill(e)}
+  const j=cleanProject(raw);if(!j)throw 0;
+  return {j,how,missing};
+}
+/* Older exports: read pages and elements from the markup, and their look from the #id rules in style.css. */
+function fromMarkup(doc,cssT){
+  const secs=[...doc.querySelectorAll('#panel > section.page')];if(!secs.length)return null;
+  const R={},names={};
+  cssT.replace(/\/\*[\s\S]*?\*\//g,c=>{const m=/^\/\* Page: ([\s\S]*?) \*\/$/.exec(c);return m?`@page-name{${m[1].replace(/[{}]/g,'')}}`:''})
+    .replace(/@page-name\{([^}]*)\}\s*#([A-Za-z][\w-]*)\s*\{/g,(m,n,id)=>{names[id]=n.trim();return '#'+id+'{'})
+    .replace(/([^{}]+)\{([^}]*)\}/g,(m,sel,body)=>{const o={};body.split(';').forEach(d=>{const i=d.indexOf(':');if(i>0)o[d.slice(0,i).trim().toLowerCase()]=d.slice(i+1).trim()});sel=sel.trim();R[sel]=Object.assign(R[sel]||{},o);return ''});
+  const px=(v,d)=>{const n=parseFloat(v);return Number.isFinite(n)?n:d};
+  const hex=v=>{if(typeof v!=='string')return null;v=v.trim();if(/^#[0-9a-f]{6}$/i.test(v))return v;const m=/^#([0-9a-f])([0-9a-f])([0-9a-f])$/i.exec(v);if(m)return '#'+m[1]+m[1]+m[2]+m[2]+m[3]+m[3];const r=/^rgba?\(\s*(\d+)\D+(\d+)\D+(\d+)/i.exec(v);return r?'#'+[r[1],r[2],r[3]].map(x=>Math.min(255,+x).toString(16).padStart(2,'0')).join(''):null};
+  const run=[...doc.scripts].map(s=>s.textContent).join('\n');
+  const W=/\bW=(\d+)/.exec(run),H=/\bH=(\d+)/.exec(run),FIT=/\bFIT=(true|false)/.exec(run);
+  const pan=R['#panel']||{},bodyFont=(R['body']||{})['font-family']||'';
+  const font=Object.keys(FONTS).find(k=>FONTS[k]===bodyFont)||'system';
+  const keep=n=>!(n.tagName==='META'||n.tagName==='TITLE'||(n.tagName==='LINK'&&/^style\.css$/i.test(n.getAttribute('href')||'')));
+  const head=[...doc.head.children].filter(keep).map(n=>n.outerHTML).join('\n');
+  const out={name:(doc.title||'').trim()||'Imported panel',w:W?+W[1]:px(pan.width,1280),h:H?+H[1]:px(pan.height,800),font,head,fit:FIT?FIT[1]==='true':true,pages:[]};
+  secs.forEach((s,i)=>{
+    const r=R['#'+s.id]||{},bi=/url\(["']?([^"')]+)["']?\)/.exec(r['background-image']||'');
+    const p={id:s.id,name:names[s.id]||s.id.replace(/^page-/,'').replace(/[-_]+/g,' ').replace(/^./,c=>c.toUpperCase())||'Page '+(i+1),bg:hex(r['background-color'])||'#000000',img:bi?bi[1]:null,els:[]};
+    s.querySelectorAll(':scope > .lp-el').forEach(n=>{
+      const c=n.classList,r=R['#'+n.id]||{};
+      const type=c.contains('lp-btn')?(n.hasAttribute('data-goto')?'nav':'button'):c.contains('lp-label')?'label':c.contains('lp-slider')?'slider':c.contains('lp-img')?'image':c.contains('lp-box')?'box':null;
+      if(!type)return;
+      const e={id:n.id,type,x:px(r.left,0),y:px(r.top,0),w:px(r.width,100),h:px(r.height,60),op:r.opacity!=null?Math.round(px(r.opacity,1)*100):100};
+      if(type==='slider')Object.assign(e,{min:px(n.getAttribute('min'),0),max:px(n.getAttribute('max'),100),val:px(n.getAttribute('value'),50),fg:hex(r['accent-color'])||'#3b82f6'});
+      else if(type==='image')Object.assign(e,{img:n.getAttribute('src')||null,fit:r['object-fit']||'contain',radius:px(r['border-radius'],0),alt:n.getAttribute('alt')||''});
+      else{
+        const bg=hex(r['background-color']),bd=/([\d.]+)px\s+solid\s+(\S+)/.exec(r.border||'');
+        Object.assign(e,{fill:!!bg,bg:bg||'#000000',radius:px(r['border-radius'],0),bw:bd?px(bd[1],0):0,bc:(bd&&hex(bd[2]))||'#334155'});
+        if(type!=='box')Object.assign(e,{text:n.textContent,fg:hex(r.color)||'#ffffff',size:px(r['font-size'],20),bold:/^(700|bold)$/.test(r['font-weight']||''),align:['left','center','right'].includes(r['text-align'])?r['text-align']:'center'});
+        if(type==='button'||type==='nav')e.fb='#1d4ed8';
+        if(type==='nav')e.goto=n.getAttribute('data-goto')||'';
+      }
+      p.els.push(e);
+    });
+    out.pages.push(p);
+  });
+  return out;
+}
 
 /* ---------- export ---------- */
 function buildCSS(){
@@ -1097,6 +1192,8 @@ ${pages}
   window.lpShowPage=showPage;
 })();
 <\/script>
+<!-- UI Panel Designer project data. It does not run: Open project in the designer reads it to reopen this panel for editing. -->
+<script type="application/json" id="lp-project">${projectData()}<\/script>
 </body>
 </html>
 `;
@@ -1189,7 +1286,7 @@ element-ids.csv         (for you, do not upload)</pre>
 $('#mtabs').addEventListener('click',ev=>{const b=ev.target.closest('button');if(b){mv=b.dataset.v;renderExport()}});
 $('#bExport').onclick=()=>{
   const bad=[];S.pages.forEach(p=>p.els.forEach(e=>{if(e.type==='image'&&!e.img)bad.push(e.id)}));
-  $('#zipHint').textContent=(bad.length?`Image elements with no picture yet: ${bad.join(', ')}. `:'')+(dl&&window.JSZip?'The ZIP holds an upload-to-LARA folder (index.html, style.css, img/) plus the setup steps and id list beside it.':'Downloading is not available in this view: use the Copy buttons instead.');
+  $('#zipHint').textContent=(bad.length?`Image elements with no picture yet: ${bad.join(', ')}. `:'')+(dl&&window.JSZip?'The ZIP holds an upload-to-LARA folder (index.html, style.css, img/) plus the setup steps and id list beside it. To edit the panel later, open this ZIP (or its index.html) with Open project.':'Downloading is not available in this view: use the Copy buttons instead.');
   $('#bZip').disabled=!(dl&&window.JSZip);
   renderExport();$('#dlg').showModal();
 };
