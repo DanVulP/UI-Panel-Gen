@@ -622,6 +622,9 @@ function decorate(n){
   }
   n.insertAdjacentHTML('beforeend',`<span class="tagid">#${esc(n.dataset.id)}</span>`+['nw','n','ne','e','se','s','sw','w'].map(h=>`<i class="h" data-h="${h}"></i>`).join(''));
 }
+/* show a box's change-to colour on the canvas for a moment, since the box keeps its fill colour until LARA changes it */
+let fbT=0;
+function flashFb(e){art.querySelectorAll(`.lp-el[data-id="${CSS.escape(e.id)}"]`).forEach(n=>{n.style.backgroundColor=e.fb});clearTimeout(fbT);fbT=setTimeout(()=>{const x=findEl(e.id);if(x)updateOne(x)},1500)}
 function updateOne(e){
   art.querySelectorAll(`[data-id="${CSS.escape(e.id)}"]`).forEach(n=>{
     const o=css(e);
@@ -782,7 +785,8 @@ $('#pal').addEventListener('click',ev=>{
   if(t==='image')e={id,type:'image',x:cx-120,y:cy-80,w:240,h:160,img:null,fit:'contain',radius:0,alt:'',op:100};
   if(t==='box')e={id,type:'box',x:cx-200,y:cy-120,w:400,h:240,bg:'#111c33',fill:true,radius:20,bw:0,bc:'#334155',op:100};
   styleEl(e,theme());
-  if(t==='box')page().els.unshift(e);else page().els.push(e);
+  /* a new box goes above the other boxes (so it isn't hidden behind a panel) but under buttons and text */
+  if(t==='box'){const a=page().els;let i=0;a.forEach((x,j)=>{if(x.type==='box')i=j+1});a.splice(i,0,e)}else page().els.push(e);
   sel=id;save();renderAll();
 });
 
@@ -795,7 +799,7 @@ const F={
   fit:{l:'Fit',t:'sel',o:['contain','cover','fill']},alt:{l:'Alt text',t:'txt'},goto:{l:'Opens page',t:'page'}
 };
 /* labels that differ by element type */
-const FX={'box.fb':{l:'Change-to colour',t:'col',h:'Optional. The colour LARA can switch this box to, for example to show a room is in use or a source is live. Tap it in Preview or Run panel to try it. Clear the code box for no colour change.'}};
+const FX={'box.fb':{l:'Change-to colour',t:'col',h:'Optional. The colour LARA can switch this box to, for example to show a room is in use or a source is live. The box flashes it when you pick one, then shows its fill colour again, because that is how it starts on the panel. Tap it in Preview or Run panel to switch it. Clear the code box for no colour change.'}};
 const FIELDS={
   button:['text','note','size','bold','align','fg','fill','bg','fb','radius','bw','bc','op'],
   nav:['goto','text','size','bold','align','fg','fill','bg','radius','bw','bc','op'],
@@ -864,6 +868,7 @@ $('#props').addEventListener('input',ev=>{
   e[k]=v;
   if(k==='text'){updateText(e)}
   else if(['min','max','val','goto','alt','fit'].includes(k)||t.type==='checkbox'||t.tagName==='SELECT'){renderCanvas()}else updateOne(e);
+  if(k==='fb'&&e.type==='box')flashFb(e);
   syncXY(e);
 });
 $('#props').addEventListener('change',ev=>{
