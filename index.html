@@ -224,6 +224,23 @@ th{color:var(--yel)}
 ::-webkit-scrollbar{width:14px;height:14px}::-webkit-scrollbar-track{background:#000}::-webkit-scrollbar-thumb{background:#5f574f;border:3px solid #000}
 :focus-visible{outline:2px dashed var(--yel);outline-offset:2px}
 @media(prefers-reduced-motion:reduce){.cur{animation:none}}
+/* element id tags on the canvas, and the Element IDs list */
+.idtag{position:absolute;pointer-events:none;z-index:3;font:700 calc(13px / var(--z))/1.3 "Courier New",Courier,monospace;background:var(--yel);color:#000;padding:0 calc(4px / var(--z));border:calc(1px / var(--z)) solid #000;white-space:nowrap}
+.idtag.dim{background:#c2c3c7;opacity:.75;font-size:calc(11px / var(--z))}
+.layers li button.it{min-width:0;min-height:36px}
+.layers li button.it{flex-direction:column;align-items:flex-start;gap:1px}.layers li button.it code{max-width:100%}
+.layers li button.it span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%;margin-left:0}
+.layers li button.cp{min-height:32px;flex:none;padding:0 6px;font-size:12.5px;background:#29366f;color:#fff1e8;border:2px solid #000;box-shadow:2px 2px 0 #000}
+.idc{display:flex;align-items:center;gap:10px;border:2px solid #000;background:#141a36;padding:8px 10px;margin:6px 0}
+.idc .nm{flex:1;min-width:0}
+.idc .nm b{display:block;font-size:16px;overflow-wrap:anywhere}
+.idc .nm code{display:block;font-size:18px;color:var(--grn);overflow-wrap:anywhere;margin:2px 0}
+.idc .nm small{display:block;color:var(--mute);font-size:12.5px}
+.idc .tb{min-height:44px;min-width:72px;flex:none}
+.idc.lara{border-left:6px solid var(--yel)}
+.idchk{border:2px solid #000;padding:8px 12px;margin:8px 0;background:#000}
+.idchk.ok{color:var(--grn)}.idchk li{margin:4px 0}.idchk .bad{color:#ff77a8}
+.idpg{margin:16px 0 4px;font-size:17px;color:var(--grn)}
 </style>
 </head>
 <body>
@@ -232,6 +249,7 @@ th{color:var(--yel)}
   <button class="hb" id="bUndo" title="Undo (Ctrl+Z)">Undo</button>
   <button class="hb" id="bRedo" title="Redo (Ctrl+Y)">Redo</button>
   <button class="hb" id="bPrev" aria-pressed="false">Preview</button>
+  <button class="hb" id="bIds" title="Every element's id, with its text and a copy button, for LARA's Events">Element IDs</button>
   <button class="hb" id="bRun" title="See the exported panel run full screen, as it will look on the unit">Run panel</button>
   <button class="hb" id="bNew">Templates</button>
   <button class="hb" id="bOpen" title="Open a saved project (.json), or reopen an exported panel: its ZIP, or its index.html with style.css and images">Open project</button>
@@ -277,6 +295,7 @@ th{color:var(--yel)}
       <span class="sep"></span>
       <label>Zoom <select id="zoom"><option value="fit">Fit</option><option value=".5">50%</option><option value=".75">75%</option><option value="1">100%</option></select></label>
       <label><input type="checkbox" id="gridOn" checked> Snap to grid</label>
+      <label title="Show each element's id on the canvas"><input type="checkbox" id="idsOn"> Show IDs</label>
       <select id="gridSz" aria-label="Grid size"><option>5</option><option selected>10</option><option>20</option><option>40</option></select>
       <span class="sep"></span>
       <button class="tb" id="bPageSet">Page &amp; panel settings</button>
@@ -310,6 +329,10 @@ th{color:var(--yel)}
     </div>
     <div id="mview"></div>
   </div>
+</dialog>
+<dialog id="idlg">
+  <div class="mh"><h2>Element IDs for LARA</h2><button class="hb" id="iClose">Close</button></div>
+  <div class="mb" id="ibody"></div>
 </dialog>
 <dialog id="adlg">
   <div class="mh"><h2>About UI Panel Designer</h2><button class="hb" id="aClose">Close</button></div>
@@ -491,14 +514,16 @@ const TEMPLATES=[
 ];
 
 /* Projects from files or storage are checked field by field, so a crafted file cannot inject code into the designer or the exported panel. */
+let idFixes=[];
 function cleanProject(j){
+  idFixes=[];
   if(!j||typeof j!=='object'||!Array.isArray(j.pages))return null;
   const ID=/^[A-Za-z][A-Za-z0-9_-]*$/,HEX=/^#[0-9a-fA-F]{6}$/,IMG=/^data:image\/(png|jpeg|jpg|gif|webp|svg\+xml);base64,[A-Za-z0-9+\/=]+$/;
   const num=(v,d,lo,hi)=>{v=Number(v);return Number.isFinite(v)?Math.min(hi,Math.max(lo,v)):d};
   const str=(v,n)=>typeof v==='string'?v.slice(0,n):'';
   const col=(v,d)=>typeof v==='string'&&HEX.test(v)?v.toLowerCase():d;
   const img=v=>typeof v==='string'&&IMG.test(v)?v:null;
-  const used=new Set(),uid=(v,p)=>{let id=typeof v==='string'&&ID.test(v)&&!used.has(v)?v:'';if(!id){let n=1;while(used.has(p+'-'+n))n++;id=p+'-'+n}used.add(id);return id};
+  const used=new Set(),uid=(v,p)=>{let id=typeof v==='string'&&ID.test(v)&&!used.has(v)?v:'';const fix=typeof v==='string'?v.replace(/[^A-Za-z0-9_-]/g,''):'';if(!id&&ID.test(fix)&&!used.has(fix)){id=fix;idFixes.push({from:v.slice(0,80),to:id,why:'bad characters'})}if(!id){let n=1;while(used.has(p+'-'+n))n++;id=p+'-'+n;idFixes.push({from:typeof v==='string'?v.slice(0,80):'',to:id,why:typeof v!=='string'||!v.trim()?'blank':used.has(v)?'repeated':'bad characters'})}used.add(id);return id};
   const has=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
   const out={name:str(j.name,200)||'Imported panel',w:num(j.w,1280,100,10000),h:num(j.h,800,100,10000),font:has(FONTS,j.font)?j.font:'system',head:str(j.head,50000),fit:j.fit!==false};
   if(j.theme&&typeof j.theme==='object')out.theme={bg:col(j.theme.bg,DEF_THEME.bg),btn:col(j.theme.btn,DEF_THEME.btn),fg:col(j.theme.fg,DEF_THEME.fg),font:has(FONTS,j.theme.font)?j.theme.font:DEF_THEME.font};
@@ -535,6 +560,8 @@ const page=()=>S.pages[cur];
 const findEl=id=>page().els.find(e=>e.id===id);
 const allIds=()=>{const a=[];S.pages.forEach(p=>{a.push(p.id);p.els.forEach(e=>a.push(e.id))});return a};
 const idOk=s=>/^[A-Za-z][A-Za-z0-9_-]*$/.test(s);
+const RESERVED=['localInstanceId','ReconnectingWebsocket','laraCommunicationChannel','panel'];
+const idWhy=v=>!v?'The id cannot be blank.':/["'`\s]/.test(v)?'Remove quotes and spaces: LARA needs exactly the same text in Element id.':!idOk(v)?'Use letters, numbers, - or _, starting with a letter. No spaces.':RESERVED.some(r=>r.toLowerCase()===v.toLowerCase())?'That name is used by LARA or the panel itself. Pick another.':'';
 function newId(t){const ids=new Set(allIds());let n=1;while(ids.has(PFX[t]+'-'+n))n++;return PFX[t]+'-'+n}
 
 function save(){
@@ -609,7 +636,7 @@ function renderCanvas(){
   art.style.setProperty('--g',$('#gridSz').value+'px');
   art.style.background=p.img?`${p.bg} url("${p.img}") center/cover no-repeat`:p.bg;
   art.style.fontFamily=FONTS[S.font]||FONTS.system;
-  art.innerHTML=p.els.map(e=>elHTML(e,'canvas')).join('');
+  art.innerHTML=p.els.map(e=>elHTML(e,'canvas')).join('')+(showIds&&!pv?p.els.map(e=>`<span class="idtag${LARA_T(e)?'':' dim'}" data-tag="${esc(e.id)}" style="left:${+e.x}px;top:${+e.y}px">${esc(e.id)}</span>`).join(''):'');
   if(!pv&&sel){const n=art.querySelector(`[data-id="${CSS.escape(sel)}"]`);if(n)decorate(n)}
   fitZoom();
 }
@@ -626,6 +653,7 @@ function decorate(n){
 let fbT=0;
 function flashFb(e){art.querySelectorAll(`.lp-el[data-id="${CSS.escape(e.id)}"]`).forEach(n=>{n.style.backgroundColor=e.fb});clearTimeout(fbT);fbT=setTimeout(()=>{const x=findEl(e.id);if(x)updateOne(x)},1500)}
 function updateOne(e){
+  art.querySelectorAll(`.idtag[data-tag="${CSS.escape(e.id)}"]`).forEach(t=>{t.style.left=e.x+'px';t.style.top=e.y+'px'});
   art.querySelectorAll(`[data-id="${CSS.escape(e.id)}"]`).forEach(n=>{
     const o=css(e);
     if(n.dataset.ov){n.style.left=o.left;n.style.top=o.top;n.style.width=o.width;n.style.height=o.height}
@@ -727,7 +755,7 @@ const grpOf=e=>e.grp||(/^(ptz\d*)-/.exec(e.id)||[])[1]||'';
 function renderLayers(){
   const els=page().els, have=new Set(els.map(e=>e.id));
   ticked=new Set([...ticked].filter(i=>have.has(i)));
-  $('#layers').innerHTML=els.length?[...els].reverse().map(e=>`<li><input type="checkbox" data-ck="${esc(e.id)}"${ticked.has(e.id)?' checked':''} aria-label="Tick ${esc(e.id)}"><button class="it${e.id===sel?' on':''}" data-id="${esc(e.id)}" title="${esc(e.id)} (${TYPES[e.type]})"><code>${esc(e.id)}</code></button><button class="x" data-del="${esc(e.id)}" title="Delete ${esc(e.id)}" aria-label="Delete ${esc(e.id)}">×</button></li>`).join(''):'<li class="hint">Nothing here yet. Add an element above.</li>';
+  $('#layers').innerHTML=els.length?[...els].reverse().map(e=>`<li><input type="checkbox" data-ck="${esc(e.id)}"${ticked.has(e.id)?' checked':''} aria-label="Tick ${esc(e.id)}"><button class="it${e.id===sel?' on':''}" data-id="${esc(e.id)}" title="${esc(e.id)} (${TYPES[e.type]})"><code>${esc(e.id)}</code><span>${esc(elText(e))}</span></button><button class="cp" data-cp="${esc(e.id)}" title="Copy ${esc(e.id)}" aria-label="Copy id ${esc(e.id)}">Copy</button><button class="x" data-del="${esc(e.id)}" title="Delete ${esc(e.id)}" aria-label="Delete ${esc(e.id)}">×</button></li>`).join(''):'<li class="hint">Nothing here yet. Add an element above.</li>';
   $('#lDel').disabled=!ticked.size;$('#lDel').textContent=ticked.size?`Delete ticked (${ticked.size})`:'Delete ticked';
   $('#lAll').textContent=els.length&&ticked.size===els.length?'Untick all':'Select all';
   $('#lAll').disabled=$('#lClear').disabled=!els.length||pv;
@@ -743,7 +771,7 @@ $('#layers').addEventListener('change',ev=>{const k=ev.target.dataset.ck;if(!k)r
 $('#lAll').onclick=()=>{const els=page().els;if(ticked.size===els.length)ticked.clear();else els.forEach(e=>ticked.add(e.id));renderLayers()};
 $('#lDel').onclick=()=>{const n=ticked.size;removeIds([...ticked],n===1?[...ticked][0]:n+' elements')};
 $('#lClear').onclick=ev=>{const c=ev.currentTarget;if(!c.dataset.sure){c.dataset.sure='1';c.textContent='Tap again to clear';return}removeIds(page().els.map(e=>e.id),'everything on this page')};
-$('#layers').addEventListener('click',ev=>{if(pv)return;const x=ev.target.closest('[data-del]');if(x){removeIds([x.dataset.del],x.dataset.del);return}const b=ev.target.closest('[data-id]');if(!b)return;sel=b.dataset.id;renderCanvas();renderProps();renderLayers()});
+$('#layers').addEventListener('click',ev=>{const cp=ev.target.closest('[data-cp]');if(cp){copyId(cp.dataset.cp);return}if(pv)return;const x=ev.target.closest('[data-del]');if(x){removeIds([x.dataset.del],x.dataset.del);return}const b=ev.target.closest('[data-id]');if(!b)return;sel=b.dataset.id;renderCanvas();renderProps();renderLayers()});
 
 /* ---------- add ---------- */
 function addPTZ(){
@@ -826,13 +854,14 @@ function renderProps(){
   if(!e){
     const p=page();
     P.innerHTML=`<h2 style="font-size:17px;margin-bottom:6px">Nothing selected</h2>
-    <p class="hint">Click an element on the canvas to edit it. Every element gets an HTML id. That id is what you pick in LARA rules for “element clicked” triggers and “set CSS style” feedback.</p>
+    <p class="hint">Click an element on the canvas to edit it. Every element gets an HTML id. In LARA, each button needs an event (Events, Add event, type HTML element clicked) with that id in <b>Element id</b>. Tick <b>Show IDs</b> to see them on the canvas, or open <b>Element IDs</b> for a list with copy buttons.</p>
     <p class="hint">This page: <b>${esc(p.name)}</b>, ${p.els.length} element${p.els.length===1?'':'s'}.</p>`;
     return;
   }
   P.innerHTML=`<h2 style="font-size:17px">${TYPES[e.type]}</h2>
   <label class="f id"><span>HTML id</span><input type="text" id="pId" value="${esc(e.id)}" spellcheck="false" autocomplete="off"></label>
   <div class="err" id="idErr"></div>
+  <div style="display:flex;gap:8px;align-items:center;margin:4px 0 8px"><button class="tb" data-a="cpid" style="min-height:40px">Copy id</button><span class="hint" style="margin:0">${LARA_T(e)?'In LARA: Events, Element id':TYPES[e.type]==='Label'||e.type==='image'?'Not usually needed in LARA':''}</span></div>
   <div class="xy">${['x','y','w','h'].map(k=>`<label>${{x:'X',y:'Y',w:'Width',h:'Height'}[k]}<input type="number" data-k="${k}" value="${esc(e[k])}"></label>`).join('')}</div>
   ${e.type==='image'?`<div style="margin:8px 0"><div class="drop">${e.img?'Image loaded':'No image yet'}${e.img?`<img src="${esc(e.img)}" alt="" style="display:block;max-width:100%;max-height:90px;margin:6px auto">`:''}<label class="tb filebtn">${e.img?'Replace image':'Choose image'}<input type="file" id="pImgF" accept="image/*" style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden"></label>${e.img?' <button class="tb" data-a="noimg">Remove</button>':''}</div></div>`:''}
   ${FIELDS[e.type].map(k=>field(k,k==='lock'?e.lock!==false:e[k],e.type)).join('')}
@@ -876,8 +905,9 @@ $('#props').addEventListener('change',ev=>{
   if(t.id==='pId'){
     const v=t.value.trim(), e=findEl(sel), err=$('#idErr');
     if(v===e.id){err.textContent='';return}
-    if(!idOk(v)){err.textContent='Use letters, numbers, - or _, starting with a letter. No spaces.';return}
+    if(idWhy(v)){err.textContent=idWhy(v);return}
     if(allIds().includes(v)){err.textContent='That id is already used. Ids must be unique across all pages.';return}
+    if(allIds().some(x=>x!==e.id&&x.toLowerCase()===v.toLowerCase())){err.textContent='Another element has the same id with different capitals. Pick a clearly different id.';return}
     err.textContent='';
     S.pages.forEach(p=>p.els.forEach(x=>{if(x.goto===e.id)x.goto=v}));
     e.id=v;sel=v;save();renderCanvas();renderLayers();return;
@@ -905,6 +935,7 @@ $('#props').addEventListener('click',ev=>{
 });
 function act(a){
   const els=page().els, i=els.findIndex(x=>x.id===sel);if(i<0)return;const e=els[i];
+  if(a==='cpid'){copyId(e.id);return}
   if(a==='del'){removeIds([e.id],e.id);return}
   if(a==='delgrp'){removeIds(els.filter(x=>grpOf(x)===grpOf(e)).map(x=>x.id),'the camera block');return}
   if(a==='dup'){const c=JSON.parse(JSON.stringify(e));c.id=newId(e.type);c.x+=20;c.y+=20;els.splice(i+1,0,c);sel=c.id}
@@ -965,7 +996,10 @@ $('#size').onchange=()=>{
 };
 ['#cw','#ch'].forEach(s=>$(s).onchange=()=>{const w=+$('#cw').value,h=+$('#ch').value;if(w>=200&&h>=200){S.w=w;S.h=h;save();renderCanvas()}});
 $('#zoom').onchange=fitZoom;
-$('#gridOn').onchange=renderCanvas;$('#gridSz').onchange=renderCanvas;
+$('#gridOn').onchange=renderCanvas;
+let showIds=true;try{showIds=localStorage.getItem('lp-showids')!=='0'}catch(e){}
+$('#idsOn').checked=showIds;
+$('#idsOn').onchange=ev=>{showIds=ev.target.checked;try{localStorage.setItem('lp-showids',showIds?'1':'0')}catch(e){}renderCanvas()};$('#gridSz').onchange=renderCanvas;
 $('#bPrev').onclick=()=>{pv=!pv;$('#bPrev').setAttribute('aria-pressed',pv);document.body.classList.toggle('pv',pv);renderAll()};
 function thumb(p){
   const sc=.25;return `<svg viewBox="0 0 ${1280*sc} ${800*sc}">${p.els.map(e=>e.type==='slider'?`<rect x="${e.x*sc}" y="${(e.y+e.h/2)*sc-1}" width="${e.w*sc}" height="2" fill="${esc(e.fg)}"/>`:e.fill||e.type==='box'?`<rect x="${e.x*sc}" y="${e.y*sc}" width="${e.w*sc}" height="${e.h*sc}" rx="${(e.radius||0)*sc}" fill="${esc(e.fill===false?'transparent':e.bg)}"/>`:'').join('')}</svg>`}
@@ -1014,7 +1048,7 @@ $('#props').addEventListener('change',ev=>{
     const k=t.dataset.pk;let v=t.value.trim();
     if(k==='id'){
       if(v===p.id)return;
-      if(!idOk(v)||allIds().includes(v)){$('#pgErr').textContent=!idOk(v)?'Letters, numbers, - or _, starting with a letter.':'That id is already used.';return}
+      if(idWhy(v)||allIds().includes(v)){$('#pgErr').textContent=idWhy(v)||'That id is already used.';return}
       $('#pgErr').textContent='';S.pages.forEach(q=>q.els.forEach(x=>{if(x.goto===p.id)x.goto=v}));
     }
     p[k]=v;save();renderTabs();renderCanvas();
@@ -1050,10 +1084,12 @@ $('#fOpen').onchange=ev=>{
     S=r.j;cur=0;sel=null;ticked.clear();save();renderAll();
     const m=[r.how];
     if(r.missing)m.push(`${r.missing} picture${r.missing>1?'s were':' was'} not found: add ${r.missing>1?'them':'it'} again in settings`);
+    if(idFixes.length)m.push(`${idFixes.length} id${idFixes.length>1?'s were':' was'} blank, repeated or had characters like quotes, and got a new name: see Element IDs`);
     if(S.head.trim())m.push('it adds its own code to the panel\'s <head>, so check it in Page & panel settings before you export');
     const svg=S.pages.reduce((n,p)=>n+(/^data:image\/svg/.test(p.img||'')?1:0)+p.els.filter(e=>e.type==='image'&&/^data:image\/svg/.test(e.img||'')).length,0);
     if(svg)m.push(`it has ${svg} SVG picture${svg>1?'s':''}, which can carry hidden code: keep ${svg>1?'them':'it'} only if you trust where this file came from, or replace ${svg>1?'them':'it'} with PNG or JPG`);
     toast(m.join('. ')+'.');
+    if(idFixes.length)setTimeout(openIds,600);
   }).catch(e=>toast(e&&e.lp?e.lp:'That file is not a panel project or an exported panel.'));
 };
 
@@ -1233,11 +1269,51 @@ ${pages}
 </html>
 `;
 }
+/* ---------- element ids: what each one is, and what LARA uses it for ---------- */
+const LARA_T=e=>e.type==='button'||e.type==='slider'||(e.type==='box'&&!!e.fb);
+function elText(e){if(e.type==='nav')return (e.text||'')+' → '+((S.pages.find(q=>q.id===e.goto)||{}).name||'no page');return (e.text||e.alt||e.note||'').replace(/\s+/g,' ').trim()}
+function laraUse(e){
+  if(e.type==='button')return 'Button: put this in Element id of an “HTML element clicked” event';
+  if(e.type==='slider')return 'Slider: Element id of an “HTML element clicked” event';
+  if(e.type==='box'&&e.fb)return 'Box: HTML Element ID in “Set HTML Element CSS Style”';
+  if(e.type==='nav')return 'Page link: switches pages inside the panel, no LARA event needed';
+  return TYPES[e.type]+': not usually needed in LARA';
+}
+const byPos=(a,b)=>a.y-b.y||a.x-b.x;
+function copyId(id){copy(id,`Copied ${id}`)}
+function idChecks(){
+  const out=[],seen=new Map(),low=new Map();
+  const all=[];S.pages.forEach(p=>{all.push({id:p.id,what:`page ${p.name}`});p.els.forEach(e=>all.push({id:e.id,what:`${TYPES[e.type].toLowerCase()} on ${p.name}`,e}))});
+  all.forEach(x=>{
+    const w=idWhy(x.id);if(w)out.push({bad:1,t:`“${x.id}” (${x.what}): ${w}`});
+    if(seen.has(x.id))out.push({bad:1,t:`“${x.id}” is used twice. LARA cannot tell them apart.`});
+    else if(low.has(x.id.toLowerCase()))out.push({bad:1,t:`“${x.id}” and “${low.get(x.id.toLowerCase())}” differ only in capitals. LARA treats them as different, which is easy to mix up.`});
+    seen.set(x.id,1);low.set(x.id.toLowerCase(),x.id);
+    if(x.e&&LARA_T(x.e)&&/^(btn|sld|box)-\d+$/.test(x.id))out.push({t:`“${x.id}”${elText(x.e)?` (${elText(x.e)})`:''} still has its automatic name. Rename it to say what it does, like “display-on”.`});
+    if(x.e&&x.e.type==='button'&&!x.e.text)out.push({t:`Button “${x.id}” has no text, so it is hard to tell which button it is.`});
+  });
+  [...idFixes].filter(f=>allIds().includes(f.to)).reverse().forEach(f=>out.unshift({bad:1,t:`Renamed when opened: ${f.from?`“${f.from}”`:'a blank id'} (${f.why}) is now “${f.to}”. Use the new id in LARA, or rename it here.`}));
+  return out;
+}
+function idListHTML(all){
+  const ck=idChecks();
+  return `<div class="idchk${ck.length?'':' ok'}">${ck.length?`<b>Check these ids</b><ul style="margin:4px 0 0;padding-left:20px">${ck.map(c=>`<li${c.bad?' class="bad"':''}>${esc(c.t)}</li>`).join('')}</ul>`:'All ids are fine: none blank, repeated, or with quotes or spaces.'}</div>
+  ${S.pages.map(p=>{const els=[...p.els].filter(e=>all||LARA_T(e)||e.type==='nav').sort(byPos);
+    return `<h3 class="idpg">${esc(p.name)} page <small style="color:var(--mute);font-weight:400">(${esc(p.id)})</small></h3>${els.length?els.map(e=>`<div class="idc${LARA_T(e)?' lara':''}"><div class="nm"><b>${esc(elText(e)||'(no text)')}</b><code>${esc(e.id)}</code><small>${esc(laraUse(e))}</small></div><button class="tb pri" data-cp="${esc(e.id)}" aria-label="Copy id ${esc(e.id)}">Copy</button></div>`).join(''):'<p class="hint">Nothing to list on this page.</p>'}`}).join('')}`;
+}
+let idsAll=false;
+function renderIds(){
+  $('#ibody').innerHTML=`<p class="hint" style="margin-top:0;font-size:14px">In LARA, open your User Panel module, go to <b>Events</b> and tap <b>Add event</b>. Set <b>Event type</b> to <b>HTML element clicked</b> and paste the id into <b>Element id</b>. The event name can be anything, such as the button's text. Then in <b>Rules</b>, use that event as the trigger.</p>
+  <div class="mrow"><button class="tb" id="iCopyAll">Copy whole list</button><label style="display:inline-flex;align-items:center;gap:6px;min-height:38px"><input type="checkbox" id="iAll"${idsAll?' checked':''} style="width:20px;height:20px"> Show labels, images and plain boxes too</label></div>
+  ${idListHTML(idsAll)}`;
+}
+function openIds(){renderIds();if(!$('#idlg').open)$('#idlg').showModal()}
+function idListText(){return S.pages.map(p=>`${p.name} page\n`+[...p.els].filter(e=>LARA_T(e)||e.type==='nav').sort(byPos).map(e=>`  ${elText(e)||'(no text)'}  =  ${e.id}`).join('\n')).join('\n\n')}
 function idRows(){
   const r=[];
   S.pages.forEach(p=>{
     r.push({id:p.id,type:'Page',page:p.name,text:'',prop:'display',on:'block',off:'none',el:null});
-    p.els.forEach(e=>{
+    [...p.els].sort(byPos).forEach(e=>{
       const t=TYPES[e.type];
       let prop='',on='',off='';
       if(e.type==='button'||(e.type==='box'&&e.fb)){prop='background-color';on=e.fb;off=e.fill?e.bg:'transparent'}
@@ -1249,7 +1325,7 @@ function idRows(){
 function idCSV(){
   /* A cell starting with = + - @ (or a tab or return) would run as a formula in Excel or Sheets, so it gets a leading apostrophe. */
   const q=s=>{s=String(s);if(/^[=+\-@\t\r]/.test(s))s="'"+s;return `"${s.replace(/"/g,'""')}"`};
-  return ['HTML Element ID,type,page,text,what it does,CSS Property name,CSS Property value (active),CSS Property value (normal)'].concat(idRows().map(r=>[r.id,r.type,r.page,r.text,r.el&&r.el.note||'',r.prop,r.on,r.off].map(q).join(','))).join('\r\n');
+  return ['Page,Shows on panel,HTML Element ID (paste into LARA Element id),Type,What LARA uses it for,What it does,CSS Property name,CSS Property value (active),CSS Property value (normal)'].concat(idRows().map(r=>[r.page,r.el?(r.text||'(no text)'):'(whole page)',r.id,r.type,r.el?laraUse(r.el):'Page: shown or hidden by the panel itself',r.el&&r.el.note||'',r.prop,r.on,r.off].map(q).join(','))).join('\r\n');
 }
 /* step-by-step LARA guide: a separate document, never part of index.html */
 function guideBody(){
@@ -1265,17 +1341,18 @@ function guideBody(){
 <li>Open ${c('index.html')}, replace all of its text with the exported ${c('index.html')}, and click the <b>Save file</b> icon. Do the same for ${c('style.css')}.</li>
 ${imgs.length?`<li>Select the ${c('img')} folder and use the <b>Upload file</b> icon to upload: ${imgs.map(i=>c(i.replace('img/',''))).join(', ')}.</li>`:''}
 </ol>
-<h2>2. Link each button in the module's Rules</h2>
-<p>Still in the module editor, open <b>Rules</b>. Make one rule for each button below:</p>
+<h2>2. Make an event for each button, then link it in Rules</h2>
+<p>Still in the module editor, do this for each button below:</p>
 <ol>
-<li>Click <b>Add new Rule</b> and give it the name shown.</li>
-<li><b>Trigger:</b> choose the event <b>HTML element clicked</b> and pick the HTML element id shown.</li>
+<li>Open <b>Events</b> and click <b>Add event</b>. Give it any <b>Event name</b> (the id is a simple choice), set <b>Event type</b> to <b>HTML element clicked</b>, and type the id shown into <b>Element id</b> exactly, with no quotes or spaces.</li>
+<li>Open <b>Rules</b>, click <b>Add rule</b> and give it a name.</li>
+<li><b>Trigger:</b> set <b>Type</b> to <b>Event</b>, pick your panel as the <b>Instance</b>, and pick the event you just made as the <b>Event name</b>.</li>
 <li><b>Action:</b> click <b>Add Rule Action step</b> and choose what the button should control, usually an <b>Invoke Method</b> on the device's module (for example the display or camera).</li>
 <li><b>Feedback (optional):</b> add another action step <b>Set HTML Element CSS Style</b> and fill in <b>HTML Element ID</b>, <b>CSS Property name</b> and <b>CSS Property value</b> as shown. To turn other buttons in the same group back to normal, add one more step per button with its normal value.</li>
 </ol>
 ${rows.length?rows.map(r=>`<div class="card"><h3>${c(r.id)} <span>${esc(r.text||r.type)} · ${esc(r.page)} page</span></h3>
-<table><tr><th>Rule name</th><td>${esc(r.id)} clicked</td></tr>
-<tr><th>Trigger</th><td>HTML element clicked → ${c(r.id)}</td></tr>
+<table><tr><th>Event</th><td>Event type HTML element clicked, Element id ${c(r.id)}</td></tr>
+<tr><th>Rule trigger</th><td>Type Event → your panel → the event for ${c(r.id)}</td></tr>
 <tr><th>Action</th><td>${r.el.note?esc(r.el.note):'Your device command (Invoke Method on the device module)'}</td></tr>
 ${r.prop?`<tr><th>Feedback</th><td>Set HTML Element CSS Style → HTML Element ID ${c(r.id)}, CSS Property name ${c(r.prop)}, CSS Property value ${c(r.on)} <span class="m">(normal: ${esc(r.off)})</span></td></tr>`:''}
 ${r.el.type==='slider'?`<tr><th>Check</th><td>Find out on the unit whether the slider's value reaches LARA, or only that it was tapped. If only the tap arrives, use + and − buttons instead.</td></tr>`:''}
@@ -1305,7 +1382,7 @@ function renderExport(){
   if(mv==='guide')V.innerHTML=`<div class="guide">${guideBody()}</div>`;
   if(mv==='ids'){
     const rows=idRows();
-    V.innerHTML=`<p class="hint">The columns match the fields in LARA's “Set HTML Element CSS Style” action.</p>
+    V.innerHTML=`<div class="idlist">${idListHTML(false)}</div><h3 class="idpg">Feedback colours</h3><p class="hint">The columns match the fields in LARA's “Set HTML Element CSS Style” action.</p>
     <table class="stack"><thead><tr><th>HTML Element ID</th><th>Type</th><th>Page</th><th>Text</th><th>CSS Property name</th><th>Active value</th><th>Normal value</th></tr></thead><tbody>
     ${rows.map(r=>`<tr><td><code>${esc(r.id)}</code></td><td>${esc(r.type)}</td><td>${esc(r.page)}</td><td>${esc(r.text)}</td><td>${esc(r.prop)}</td><td>${esc(r.on)}</td><td>${esc(r.off)}</td></tr>`).join('')}
     </tbody></table>`;
@@ -1389,6 +1466,11 @@ $('#bGuide').onclick=async()=>{
   if(!dl){const d=document.createElement('div');d.innerHTML=guideBody();copy(d.innerText,'Setup steps copied');return}
   try{await dl.save({filename:(S.name||'panel').replace(/[^\w-]+/g,'-')+'-LARA-setup-steps.html',data:guideDoc()});toast('Setup steps saved')}catch(e){if(e&&e.code!=='declined')toast('Could not save: '+(e.message||e.code))}
 };
+$('#bIds').onclick=openIds;
+$('#iClose').onclick=()=>$('#idlg').close();
+$('#idlg').addEventListener('click',ev=>{const b=ev.target.closest('[data-cp]');if(b){copyId(b.dataset.cp);return}if(ev.target.id==='iCopyAll')copy(idListText(),'Id list copied')});
+$('#idlg').addEventListener('change',ev=>{if(ev.target.id==='iAll'){idsAll=ev.target.checked;renderIds()}});
+$('#mview').addEventListener('click',ev=>{const b=ev.target.closest('[data-cp]');if(b)copyId(b.dataset.cp)});
 $('#bCopyIds').onclick=()=>copy(idCSV(),'Id list copied as CSV');
 $('#bZip').onclick=async()=>{
   if(!dl||!window.JSZip)return;
